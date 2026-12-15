@@ -13,7 +13,7 @@
 const FAST = 10e6; // bits per second at which everything reaches its top value
 const QUIET = 0.35; // share of the top speed when the system asks for less motion
 export const STYLES = ['dots', 'chevron', 'arrows', 'streaks'];
-let style = 'streaks'; // the live look until a new one is chosen on the preview page
+let style = 'chevron'; // chosen by the user on the preview page
 
 // px per second at level 0 and at level 1, per look.
 const RANGE = { dots: [14, 320], chevron: [14, 280], arrows: [10, 150], streaks: [24, 900] };
