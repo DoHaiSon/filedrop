@@ -95,9 +95,44 @@ export function previewSvg(page, siteLabel) {
 </svg>`;
 }
 
-async function renderPng(svg) {
+// Pinterest finds pictures among the page's images rather than in the share tags, and it
+// favours tall ones (2:3). So each page also carries a tall picture, in a hidden image that
+// no visitor sees or downloads (lazy and hidden), only Pinterest reads.
+export function pinSvg(page, siteLabel) {
+  const p = PAGES[page];
+  const head = wrap(p.heading, 16);
+  const sub = wrap(p.sub, 28);
+  const headY = 640 - (head.length - 1) * 38;
+  const subY = headY + (head.length - 1) * 76 + 80;
+  const text = (lines, y, step, attrs) => lines.map((l, k) => `<text x="500" y="${y + k * step}" text-anchor="middle" ${attrs}>${esc(l)}</text>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1500" viewBox="0 0 1000 1500">
+  <rect width="1000" height="1500" fill="#e9edf2"/>
+  <rect x="48" y="48" width="904" height="1404" rx="56" fill="#ffffff" stroke="#d5dbe3" stroke-width="2"/>
+  <g transform="translate(436 170)">
+    <rect width="128" height="128" rx="32" fill="#2563eb"/>
+    <g transform="translate(22 22) scale(3.5)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>
+    </g>
+  </g>
+  <text x="500" y="380" text-anchor="middle" font-family="Inter" font-weight="700" font-size="48" fill="#2563eb">File Drop</text>
+  ${text(head, headY, 76, 'font-family="Inter" font-weight="700" font-size="68" fill="#0b1018"')}
+  ${text(sub, subY, 46, 'font-family="Inter" font-weight="500" font-size="34" fill="#4b5462"')}
+  <g transform="translate(250 980)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="0" y="0" width="140" height="250" rx="26" fill="#eef3ff" stroke="#2563eb" stroke-width="8"/>
+    <rect x="30" y="72" width="80" height="80" rx="8" fill="#ffffff" stroke="#0b1018" stroke-width="5"/>
+    <path d="M43 85h16v16H43zM81 85h16v16H81zM43 123h16v16H43zM83 125h6M91 137h7" stroke="#0b1018" stroke-width="5"/>
+    <path d="M180 125h90M244 101l26 24-26 24" stroke="#16a34a" stroke-width="10"/>
+    <rect x="310" y="60" width="200" height="136" rx="14" fill="#eef3ff" stroke="#2563eb" stroke-width="8"/>
+    <path d="M288 224h244" stroke="#2563eb" stroke-width="10"/>
+    <path d="M410 96v50M390 126l20 20 20-20" stroke="#2563eb" stroke-width="8"/>
+  </g>
+  <text x="500" y="1380" text-anchor="middle" font-family="Inter" font-weight="500" font-size="32" fill="#6b7482">${esc(siteLabel)}</text>
+</svg>`;
+}
+
+async function renderPng(svg, width = 1200) {
   const { Resvg } = await import('@resvg/resvg-js');
-  const r = new Resvg(svg, { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'Inter' }, fitTo: { mode: 'width', value: 1200 } });
+  const r = new Resvg(svg, { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'Inter' }, fitTo: { mode: 'width', value: width } });
   return r.render().asPng();
 }
 
@@ -131,6 +166,7 @@ export function seo({ site }) {
         `<meta name="twitter:image" content="${image}">`,
         `<meta name="twitter:image:alt" content="${esc(p.heading)}">`,
         `<meta name="author" content="Do Hai Son">`,
+        `<link rel="image_src" href="${image}">`,
       ];
       if (page === 'index') {
         const ld = {
@@ -145,11 +181,14 @@ export function seo({ site }) {
       // The tab keeps the plain name the user chose, the share cards name the page.
       let out = html.replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(p.description)}">`);
       if (!/<meta name="description"/.test(out)) tags.unshift(`<meta name="description" content="${esc(p.description)}">`);
+      const pin = `${base}og/${page}-pin.png?v=${hashOf(pinSvg(page, label))}`;
+      out = out.replace(/<body([^>]*)>/, `<body$1>\n  <img src="${pin}" alt="${esc(p.title + ': ' + p.description)}" width="1000" height="1500" hidden loading="lazy" data-pin-description="${esc(p.description)}">`);
       return out.replace('</head>', '  ' + tags.join('\n  ') + '\n</head>');
     },
     async generateBundle() {
       for (const page of Object.keys(PAGES)) {
         this.emitFile({ type: 'asset', fileName: `og/${page}.png`, source: await renderPng(previewSvg(page, label)) });
+        this.emitFile({ type: 'asset', fileName: `og/${page}-pin.png`, source: await renderPng(pinSvg(page, label), 1000) });
       }
       const today = new Date().toISOString().slice(0, 10);
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nDisallow: /turn-test.html\n\nSitemap: ${base}sitemap.xml\n` });

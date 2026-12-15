@@ -157,7 +157,7 @@ function updateTitle() {
 }
 
 const TOUR_KEY = 'file-drop.tour-3';
-const DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
+const DEMO = typeof location !== 'undefined' && (new URLSearchParams(location.search).has('demo') || import.meta.env.VITE_FLOW_PREVIEW === '1');
 // The ?demo page always shows the guide, so a recording starts the way a first visit does.
 function tourDone() { if (DEMO) return false; try { return globalThis.localStorage?.getItem(TOUR_KEY) === '1'; } catch { return true; } }
 function markTourDone() { try { globalThis.localStorage?.setItem(TOUR_KEY, '1'); } catch { /* ignore */ } }

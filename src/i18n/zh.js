@@ -114,7 +114,6 @@ export default {
   "diag.relays.ok": "可用",
   "diag.relays.fail": "无响应",
   "diag.relays.unknown": "未检查",
-  "diag.pairs": "尝试过的路径",
   "diag.path": "当前路径",
   'nav.about': '关于',
   'about.title': '关于 File Drop',

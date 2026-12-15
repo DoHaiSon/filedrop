@@ -9,7 +9,7 @@ import { decodeHeader, T_DATA } from '../framing.js';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Slower with ?demo so a recording shows the progress.
-const DELAY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo') ? 45 : 12;
+const DELAY = typeof location !== 'undefined' && (new URLSearchParams(location.search).has('demo') || import.meta.env.VITE_FLOW_PREVIEW === '1') ? 45 : 12;
 
 function memoryPair(delayPerData = DELAY) {
   const mk = () => ({ cb: null, closeCbs: [], closed: false, q: Promise.resolve() });

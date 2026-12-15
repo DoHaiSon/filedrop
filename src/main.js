@@ -57,6 +57,7 @@ function takeLink() {
 async function start() {
   // The relay check runs in the background: the page draws straight away, and
   // connections use the checked relays once it is done (see src/peer.js).
+  if (import.meta.env.VITE_FLOW_PREVIEW === '1') import('./preview/flow-panel.js').then((m) => m.mountFlowPanel());
   if (!DEMO) loadIceServers();
   await Promise.all([setLang(detectLang()), DEMO ? useDemoNet() : null]);
   root.querySelector('.loading')?.remove(); // the placeholder shown until the script runs

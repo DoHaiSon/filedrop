@@ -177,7 +177,6 @@ export default {
   "diag.relays.ok": "hoạt động",
   "diag.relays.fail": "không trả lời",
   "diag.relays.unknown": "chưa kiểm tra",
-  "diag.pairs": "Các đường đã thử",
   "diag.path": "Đường đang dùng",
   'nav.about': 'Giới thiệu',
   'about.title': 'Về File Drop',

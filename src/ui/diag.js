@@ -1,6 +1,6 @@
 // "Connection details": what each device tried while connecting, with a Copy button,
 // so someone whose devices can't connect can see why (or send the text to whoever helps them).
-import { onDiag, summary, xferText, pairText } from '../diag.js';
+import { onDiag, summary, xferText } from '../diag.js';
 import { relayReport, staticTurn } from '../ice.js';
 import { bind, t } from '../i18n/index.js';
 import { h } from './dom.js';
@@ -56,7 +56,6 @@ export function diagPanel() {
       row('diag.remote', chips(a.remote)),
       row('diag.states', h('code', { text: a.states.join(' → ') || '…' })),
       row('diag.path', a.route ? h('span', {}, h('span', { t: `route.${a.route}` }), a.proto ? h('code', { text: ` ${a.proto.toUpperCase()}` }) : null, a.rtt != null ? h('code', { text: ` ${a.rtt} ms` }) : null) : h('span', { text: '—' })),
-      a.pairs?.length ? row('diag.pairs', h('div', { class: 'diag-pairs' }, ...a.pairs.map((p) => h('code', { class: `pair ${p.nominated ? 'on' : p.state === 'failed' ? 'bad' : ''}`, text: pairText(p) })))) : null,
       a.xfer ? row('diag.sending', h('code', { text: xferText(a.xfer) })) : null)));
   });
   // The page's padding sits outside the box, so its edges line up with the cards above.

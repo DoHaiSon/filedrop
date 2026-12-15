@@ -21,53 +21,6 @@ function kindOf(c) {
 
 const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]));
 
-// Describe one candidate without giving its address away: its kind, IPv4 or IPv6, UDP or
-// TCP, and for a private address only the network it sits in (192.168, 10, 172.x, link-local),
-// so a log shows a virtual adapter or a second network without showing anyone's IP.
-export function describeCandidate(c = {}) {
-  const addr = String(c.address || c.ip || '');
-  const type = c.candidateType || c.type || '?';
-  const kind = type === 'host' && (!addr || addr.endsWith('.local')) ? 'mdns' : type;
-  let fam = '';
-  let net = '';
-  if (addr.endsWith('.local') || !addr) fam = '';
-  else if (addr.includes(':')) {
-    fam = 'v6';
-    const a = addr.toLowerCase();
-    net = a.startsWith('fe80') ? 'link-local' : /^f[cd]/.test(a) ? 'ula' : 'global';
-  } else {
-    fam = 'v4';
-    const [x, y] = addr.split('.').map(Number);
-    net = x === 192 && y === 168 ? '192.168' : x === 10 ? '10.x' : x === 172 && y >= 16 && y <= 31 ? `172.${y}` : x === 169 && y === 254 ? 'link-local' : x === 100 && y >= 64 && y <= 127 ? 'cgnat' : 'public';
-  }
-  const proto = String(c.protocol || '').toLowerCase();
-  return [kind, fam, kind === 'relay' || kind === 'srflx' ? '' : net, proto].filter(Boolean).join(' ');
-}
-
-export function pairText(p) {
-  const tries = p.sent != null ? `, checks sent ${p.sent} answered ${p.recv ?? 0}, checks received ${p.got ?? 0}` : '';
-  return `${p.local} > ${p.remote}: ${p.state}${p.nominated ? ', in use' : ''}${tries}`;
-}
-
-function readPairs(stats) {
-  const cand = new Map();
-  const pairs = [];
-  stats.forEach((r) => {
-    if (r.type === 'local-candidate' || r.type === 'remote-candidate') cand.set(r.id, r);
-    else if (r.type === 'candidate-pair') pairs.push(r);
-  });
-  const rank = (p) => (p.local.startsWith('relay') || p.remote.startsWith('relay') ? 1 : 0);
-  return pairs.map((r) => ({
-    local: describeCandidate(cand.get(r.localCandidateId)),
-    remote: describeCandidate(cand.get(r.remoteCandidateId)),
-    state: r.state || '?',
-    nominated: !!(r.nominated && r.state === 'succeeded'),
-    sent: r.requestsSent,
-    recv: r.responsesReceived,
-    got: r.requestsReceived,
-  })).sort((a, b) => rank(a) - rank(b)).slice(0, 12);
-}
-
 export function track(pc, role) {
   if (!pc?.addEventListener) return null;
   const servers = { stun: 0, turn: 0, turns: 0 };
@@ -77,7 +30,7 @@ export function track(pc, role) {
       if (scheme in servers) servers[scheme]++;
     }
   } catch { /* ignore */ }
-  const a = { role, at: Date.now(), servers, local: zero(), remote: zero(), states: [], route: null, proto: null, rtt: null, xfer: null, pairs: [] };
+  const a = { role, at: Date.now(), servers, local: zero(), remote: zero(), states: [], route: null, proto: null, rtt: null, xfer: null };
   try { pc.__fdDiag = a; } catch { /* ignore */ }
   attempts.unshift(a);
   if (attempts.length > 4) attempts.pop();
@@ -118,7 +71,6 @@ export function track(pc, role) {
         if (k in remote) remote[k]++;
       });
       for (const k of KINDS) a.remote[k] = Math.max(a.remote[k], remote[k]);
-      a.pairs = readPairs(stats);
       const info = await connectionInfo(pc);
       if (info) { a.route = info.route; a.proto = info.proto; a.rtt = info.rtt; }
     } catch { /* ignore */ }
@@ -128,9 +80,6 @@ export function track(pc, role) {
     push(pc.iceConnectionState);
     if (['connected', 'completed', 'failed', 'disconnected'].includes(pc.iceConnectionState)) {
       collect();
-      // Other pairs keep being checked for a while after the first one works, so look
-      // again later to see how the same-network pairs ended up.
-      setTimeout(() => { if (pc.connectionState !== 'closed') collect(); }, 12000);
     }
   });
   return a;
@@ -162,7 +111,6 @@ export function summary(list = attempts) {
     `  other device offered: ${fmt(a.remote)}`,
     `  states: ${a.states.join(' > ') || 'none'}`,
     `  path: ${a.route || 'none'}${a.proto ? ` over ${a.proto}` : ''}${a.rtt != null ? `, round trip ${a.rtt} ms` : ''}`,
-    ...(a.pairs?.length ? ['  pairs tried (this device > other device):', ...a.pairs.map((p) => `    ${pairText(p)}`)] : []),
     ...(a.xfer ? [`  sending: ${xferText(a.xfer)}`] : []),
   ].join('\n'))].join('\n');
 }
