@@ -52,6 +52,4 @@ Build, deploy, project layout and security details: [docs/development.md](docs/d
 
 ## Licence and disclaimer
 
-Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/). Free software under the [GNU GPL v3](LICENSE).
-
-Provided "as is", without warranty of any kind. You are responsible for the files you send and receive and for using them lawfully. The author is not liable for any loss, damage or misuse.
+Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/). Free software under the [GNU GPL v3](LICENSE). Provided "as is", without warranty: see the [Disclaimer](DISCLAIMER.md).

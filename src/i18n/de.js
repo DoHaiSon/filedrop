@@ -87,7 +87,7 @@ export default {
   'theme.toLight': 'Zum hellen Modus wechseln',
   'theme.toDark': 'Zum dunklen Modus wechseln',
   'footer.source': 'Quellcode',
-  'footer.disclaimer': 'Bereitgestellt „wie besehen“, ohne Gewähr. Sie sind für das verantwortlich, was Sie senden und empfangen.',
+  'footer.disclaimer': 'Haftungsausschluss',
   'err.network.hint': 'Meist blockieren die beiden Netze eine direkte Verbindung, etwa mobile Daten auf dem einen Gerät und das WLAN einer Uni oder Firma auf dem anderen. Verbinden Sie beide Geräte mit demselben WLAN und scannen Sie erneut.',
   'faq.6.q': 'Der Sender kann keine Verbindung herstellen. Was tun?',
   'faq.6.a': 'Wahrscheinlich blockieren die beiden Netze eine direkte Verbindung, etwa mobile Daten auf dem einen Gerät und das WLAN einer Uni oder Firma auf dem anderen. Verbinden Sie beide Geräte mit demselben WLAN und scannen Sie erneut. Wer eine eigene Kopie betreibt, kann einen TURN-Server auf Port 443 hinzufügen (siehe README).',

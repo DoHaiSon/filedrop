@@ -9,17 +9,10 @@ let role = 'receiver';
 const AUTHOR_NAME = 'Do Hai Son';
 const AUTHOR_URL = 'https://dohaison.github.io/';
 const REPO_URL = 'https://github.com/DoHaiSon/filedrop';
-const LICENSE_URL = REPO_URL + '/blob/master/LICENSE';
+const DISCLAIMER_URL = REPO_URL + '/blob/master/DISCLAIMER.md';
 
 // In-page links scroll without changing the address, because the address fragment
 // is what selects the receiver or the sender.
-function scrollLink(target, key, cls = '') {
-  return h('a', {
-    href: '#' + target, class: cls, t: key,
-    onclick: (e) => { e.preventDefault(); document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
-  });
-}
-
 function langSelect(id) {
   const sel = h('select', { id, class: 'lang', tattr: { 'aria-label': 'lang.label' } },
     LANGUAGES.map(([code, name]) => h('option', { value: code, text: name })));
@@ -101,14 +94,20 @@ export function buildShell(page = 'home') {
   if (info && !home) info.replaceChildren(infoPage(page));
 
   // Footer: one line with the name, author, licence and source, then the disclaimer.
+  // One line: the brand, three links that look like buttons (so they read as
+  // clickable), and an arrow that takes you back to the top.
+  const footLink = (href, ic, label, rel) => h('a', { href, rel: rel ? rel + ' noopener' : 'noopener', target: '_blank', class: 'foot-link' }, icon(ic, 15), label);
   document.getElementById('site-footer').replaceChildren(h('div', { class: 'wrap foot' },
     h('div', { class: 'foot-line' },
       h('a', { href: './', class: 'brand small', onclick: home ? toTop : null }, h('span', { class: 'logo' }, icon('zap', 14)), h('span', { text: 'File Drop' })),
-      h('span', { class: 'muted' }, '© 2026 ', h('a', { href: AUTHOR_URL, rel: 'author noopener', target: '_blank', text: AUTHOR_NAME })),
-      h('a', { href: LICENSE_URL, rel: 'license noopener', target: '_blank', text: 'GPLv3' }),
-      h('a', { href: REPO_URL, rel: 'noopener', target: '_blank', t: 'footer.source' }),
-      scrollLink('site-header', 'footer.top', 'foot-top')),
-    h('p', { class: 'disclaimer', t: 'footer.disclaimer' })));
+      h('nav', { class: 'foot-links' },
+        footLink(AUTHOR_URL, 'copyright', h('span', { text: '2026 ' + AUTHOR_NAME }), 'author'),
+        footLink(REPO_URL, 'github', h('span', { t: 'footer.source' })),
+        footLink(DISCLAIMER_URL, 'scale', h('span', { t: 'footer.disclaimer' }))),
+      h('a', {
+        href: '#site-header', class: 'foot-top', tattr: { 'aria-label': 'footer.top', title: 'footer.top' },
+        onclick: (e) => { e.preventDefault(); document.getElementById('site-header')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+      }, icon('up', 18)))));
 
   onLangChange(updateTitle);
 }

@@ -87,7 +87,7 @@ export default {
   'theme.toLight': '切换到浅色模式',
   'theme.toDark': '切换到深色模式',
   'footer.source': '源代码',
-  'footer.disclaimer': '按“原样”提供，不作任何保证。您需对收发的文件负责。',
+  'footer.disclaimer': '免责声明',
   'err.network.hint': '这通常是因为两边的网络阻止了直接连接，例如一台设备用移动数据，另一台用学校或公司的 Wi-Fi。请让两台设备连接同一个 Wi-Fi 后再扫码。',
   'faq.6.q': '发送端提示无法连接，怎么办？',
   'faq.6.a': '很可能是两边的网络阻止了直接连接，例如一台设备用移动数据，另一台用学校或公司的 Wi-Fi。请让两台设备连接同一个 Wi-Fi 后重新扫码。如果你自己部署了一份，可以添加使用 443 端口的 TURN 服务器（见 README）。',

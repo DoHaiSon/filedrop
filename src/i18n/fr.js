@@ -87,7 +87,7 @@ export default {
   'theme.toLight': 'Passer en mode clair',
   'theme.toDark': 'Passer en mode sombre',
   'footer.source': 'Code source',
-  'footer.disclaimer': 'Fourni « tel quel », sans garantie. Vous êtes responsable de ce que vous envoyez et recevez.',
+  'footer.disclaimer': 'Avertissement',
   'err.network.hint': 'Cela arrive souvent quand les deux réseaux bloquent la connexion directe, par exemple les données mobiles d’un côté et le Wi-Fi d’une université ou d’un bureau de l’autre. Connectez les deux appareils au même Wi-Fi, puis scannez à nouveau.',
   'faq.6.q': 'L’expéditeur n’arrive pas à se connecter. Que faire ?',
   'faq.6.a': 'Les deux réseaux bloquent probablement la connexion directe, par exemple les données mobiles d’un côté et le Wi-Fi d’une université ou d’un bureau de l’autre. Connectez les deux appareils au même Wi-Fi et scannez à nouveau. Si vous hébergez votre propre copie, vous pouvez ajouter un serveur TURN sur le port 443 (voir le README).',

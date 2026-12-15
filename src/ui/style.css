@@ -516,3 +516,20 @@ dialog.confirm { background: color-mix(in srgb, var(--bg) 82%, #fff 18%); -webki
 .intro .modes { margin-top: 30px; }
 .foot .disclaimer { text-align: center; }
 @media (max-width: 640px) { .intro .chips { margin-top: 16px; } .intro .modes { margin-top: 20px; } }
+
+/* Footer: links drawn as small buttons so they read as clickable */
+.foot-line { justify-content: space-between; gap: 10px 14px; }
+.foot-links { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.foot-line a.foot-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  background: var(--surface-strong); border: 1px solid var(--border-strong); color: var(--text); font-weight: 500; text-decoration: none;
+  transition: border-color .15s, color .15s, background .15s; }
+.foot-line a.foot-link svg { color: var(--accent); flex: none; }
+.foot-line a.foot-link:hover, .foot-line a.foot-link:focus-visible { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+.foot-line a.foot-top { margin-left: 0; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  background: var(--surface-strong); border: 1px solid var(--border-strong); color: var(--text); }
+.foot-line a.foot-top:hover, .foot-line a.foot-top:focus-visible { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 640px) {
+  .foot-line { justify-content: center; }
+  .foot-line .brand.small { width: 100%; justify-content: center; }
+  .foot-line a.foot-top { position: static; }
+}

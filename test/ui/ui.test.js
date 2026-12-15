@@ -154,7 +154,7 @@ describe('languages', () => {
     expect(document.title).toBe('File Drop');
     expect(document.querySelector('#site-footer a[rel~=author]').getAttribute('href')).toBe('https://dohaison.github.io/');
     expect(document.getElementById('site-footer').textContent).toContain('Mã nguồn');
-    expect(document.getElementById('site-footer').textContent).toContain('© 2026 Do Hai Son');
+    expect(document.getElementById('site-footer').textContent).toContain('2026 Do Hai Son');
     expect(root.querySelector('input.link').value).toBe(link);
     expect(document.querySelector('#site-header .mainnav').textContent).toContain('Hỏi đáp');
     await setLang('ja');
@@ -192,12 +192,14 @@ describe('header speed meter', () => {
 });
 
 describe('footer', () => {
-  it('shows the licence, source link and disclaimer', () => {
+  it('shows copyright, source and disclaimer links and a back-to-top arrow', () => {
     const foot = document.getElementById('site-footer');
-    expect(foot.querySelector('a[rel~=license]').getAttribute('href')).toBe('https://github.com/DoHaiSon/filedrop/blob/master/LICENSE');
-    expect(foot.querySelector('a[rel~=license]').textContent).toBe('GPLv3');
+    expect(foot.querySelector('a[href="https://github.com/DoHaiSon/filedrop"]').textContent).toBe('Source code');
+    expect(foot.textContent).not.toContain('GPLv3');
+    expect(foot.querySelector('a[href$="DISCLAIMER.md"]').textContent).toBe('Disclaimer');
+    expect(foot.querySelector('.foot-top').getAttribute('aria-label')).toBe('Back to top');
     expect(foot.querySelector('.navlink')).toBe(null); // no page links in the footer
-    expect(foot.querySelector('.disclaimer').textContent).toMatch(/^Provided “as is”, without warranty/);
+    expect(foot.querySelector('.disclaimer')).toBe(null);
   });
 });
 

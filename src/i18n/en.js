@@ -152,7 +152,7 @@ export default {
   'theme.toLight': 'Switch to light mode',
   'theme.toDark': 'Switch to dark mode',
   'footer.source': 'Source code',
-  'footer.disclaimer': 'Provided “as is”, without warranty. You are responsible for what you send and receive.',
+  'footer.disclaimer': 'Disclaimer',
   'err.network.hint': 'This usually means the two networks block a direct connection, for example mobile data on one device and a university or office Wi-Fi on the other. Try putting both devices on the same Wi-Fi, then scan again.',
   'faq.6.q': 'The sender says it can\'t connect. What can I do?',
   'faq.6.a': 'The two networks are probably blocking a direct connection, for example mobile data on one device and a university or office Wi-Fi on the other. Put both devices on the same Wi-Fi and scan again. If you run your own copy, you can add a TURN server on port 443 (see the README).',

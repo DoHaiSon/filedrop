@@ -87,7 +87,7 @@ export default {
   'theme.toLight': 'Cambiar a modo claro',
   'theme.toDark': 'Cambiar a modo oscuro',
   'footer.source': 'Código fuente',
-  'footer.disclaimer': 'Se ofrece “tal cual”, sin garantía. Eres responsable de lo que envías y recibes.',
+  'footer.disclaimer': 'Aviso legal',
   'err.network.hint': 'Suele ocurrir cuando las dos redes bloquean la conexión directa, por ejemplo datos móviles en un dispositivo y la Wi-Fi de una universidad u oficina en el otro. Conecta ambos a la misma Wi-Fi y vuelve a escanear.',
   'faq.6.q': 'El emisor dice que no puede conectar. ¿Qué hago?',
   'faq.6.a': 'Probablemente las dos redes bloquean la conexión directa, por ejemplo datos móviles en un dispositivo y la Wi-Fi de una universidad u oficina en el otro. Conecta ambos a la misma Wi-Fi y vuelve a escanear. Si alojas tu propia copia, puedes añadir un servidor TURN en el puerto 443 (consulta el README).',

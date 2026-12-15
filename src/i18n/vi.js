@@ -152,7 +152,7 @@ export default {
   'theme.toLight': 'Chuyển sang giao diện sáng',
   'theme.toDark': 'Chuyển sang giao diện tối',
   'footer.source': 'Mã nguồn',
-  'footer.disclaimer': 'Cung cấp “nguyên trạng”, không bảo hành. Bạn tự chịu trách nhiệm về tệp mình gửi và nhận.',
+  'footer.disclaimer': 'Miễn trừ trách nhiệm',
   'err.network.hint': 'Thường là do mạng của hai thiết bị chặn kết nối trực tiếp, ví dụ một máy dùng 4G và máy kia dùng Wi-Fi trường học hoặc công ty. Bạn thử cho cả hai cùng một mạng Wi-Fi rồi quét lại.',
   'faq.6.q': 'Máy gửi báo không kết nối được. Tôi nên làm gì?',
   'faq.6.a': 'Nhiều khả năng mạng của hai thiết bị đang chặn kết nối trực tiếp, ví dụ một máy dùng 4G và máy kia dùng Wi-Fi trường học hoặc công ty. Bạn cho cả hai cùng một mạng Wi-Fi rồi quét lại. Nếu bạn tự chạy một bản riêng, bạn có thể thêm máy chủ TURN qua cổng 443 (xem README).',
