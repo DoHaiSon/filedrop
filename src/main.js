@@ -51,8 +51,10 @@ function takeLink() {
 }
 
 async function start() {
-  // TURN credentials (if this build has a VITE_ICE_URL) are fetched alongside the language.
-  await Promise.all([setLang(detectLang()), DEMO ? null : loadIceServers(), DEMO ? useDemoNet() : null]);
+  // The relay check runs in the background: the page draws straight away, and
+  // connections use the checked relays once it is done (see src/peer.js).
+  if (!DEMO) loadIceServers();
+  await Promise.all([setLang(detectLang()), DEMO ? useDemoNet() : null]);
   root.querySelector('.loading')?.remove(); // the placeholder shown until the script runs
   buildShell();
   onModeChoose((mode) => { show(mode); scrollTo({ top: 0, behavior: 'smooth' }); });

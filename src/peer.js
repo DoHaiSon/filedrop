@@ -16,6 +16,11 @@ import { STUN, PEERJS_TURN, staticTurn, pickServers } from './ice.js';
 // Servers chosen at start by loadIceServers, and whether one of our own relays answered.
 let fetched = [];
 let relayOk = false;
+// One config object shared by every Peer. PeerJS reads it when each connection is made,
+// so the page can draw and wait for the relay check at the same time.
+const sharedConfig = { iceServers: [] };
+// Settles when the relay check is done (or straight away when none is running).
+let iceReady = Promise.resolve();
 
 export function iceServers(extra = import.meta.env?.VITE_ICE_SERVERS) {
   let more = [];
@@ -23,12 +28,18 @@ export function iceServers(extra = import.meta.env?.VITE_ICE_SERVERS) {
   // PeerJS's free relay is unreliable, so it is kept only when none of ours works.
   return [...fetched, ...more, STUN, ...(relayOk ? [] : [PEERJS_TURN])];
 }
+sharedConfig.iceServers = iceServers();
 
 // VITE_ICE_URL: an address that returns an RTCIceServer list as JSON, such as the
 // Cloudflare Worker in cloudflare/. VITE_TURN_HOST/USERNAME/PASSWORD: a TURN server with
 // fixed credentials (ExpressTURN and the like). Each relay is checked from this browser
 // and only the ones that answer are used.
-export async function loadIceServers(url = import.meta.env?.VITE_ICE_URL, { fetchImpl = globalThis.fetch, timeoutMs = 4000, env = import.meta.env || {}, probe } = {}) {
+export function loadIceServers(...args) {
+  iceReady = checkIceServers(...args).catch(() => fetched);
+  return iceReady;
+}
+
+async function checkIceServers(url = import.meta.env?.VITE_ICE_URL, { fetchImpl = globalThis.fetch, timeoutMs = 4000, env = import.meta.env || {}, probe } = {}) {
   const providers = [];
   if (url && typeof fetchImpl === 'function') {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -47,6 +58,7 @@ export async function loadIceServers(url = import.meta.env?.VITE_ICE_URL, { fetc
   const picked = await pickServers(providers, probe ? { probe } : undefined);
   fetched = picked.servers;
   relayOk = picked.relayOk;
+  sharedConfig.iceServers = iceServers();
   return fetched;
 }
 
@@ -60,7 +72,7 @@ export function relayOptions(url = import.meta.env?.VITE_RELAY_URL || DEFAULT_RE
     path: u.pathname || '/',
     key: u.searchParams.get('key') || 'peerjs',
     debug: 0,
-    config: { iceServers: iceServers() },
+    config: sharedConfig,
   };
 }
 
@@ -154,7 +166,14 @@ export function startReceiver(sessionId, { onChannel, onStatus, PeerClass = Peer
 }
 
 // Sender: registers qfs<random> and connects to the receiver.
-export function connectSender(sessionId, { PeerClass = Peer, options = relayOptions(), timeoutMs = 30000 } = {}) {
+export async function connectSender(sessionId, opts = {}) {
+  // A sender usually connects right after the page opens: wait for the relay check
+  // (it gives up after a few seconds) so the first try already has working relays.
+  await Promise.race([iceReady, new Promise((r) => setTimeout(r, 5000))]);
+  return connectNow(sessionId, opts);
+}
+
+function connectNow(sessionId, { PeerClass = Peer, options = relayOptions(), timeoutMs = 30000 } = {}) {
   return new Promise((resolve, reject) => {
     const peer = new PeerClass(senderRelayId(), options);
     let settled = false;
