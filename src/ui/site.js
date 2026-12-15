@@ -156,7 +156,7 @@ function updateTitle() {
   if (m) m.setAttribute('content', t('meta.description'));
 }
 
-const TOUR_KEY = 'file-drop.tour-2';
+const TOUR_KEY = 'file-drop.tour-3';
 const DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
 // The ?demo page always shows the guide, so a recording starts the way a first visit does.
 function tourDone() { if (DEMO) return false; try { return globalThis.localStorage?.getItem(TOUR_KEY) === '1'; } catch { return true; } }
@@ -172,7 +172,7 @@ function modeTile(kind, active) {
     type: 'button',
     class: 'mode ' + (recv ? 'mode-recv' : 'mode-send') + (active ? ' active' : ''),
     'aria-pressed': active ? 'true' : 'false',
-    onclick: () => { markTourDone(); if (!active) chooseMode(kind); },
+    onclick: () => { if (!active) chooseMode(kind); },
   },
   h('span', { class: 'mode-icon' }, icon(recv ? 'receive' : 'send', 26)),
   h('span', { class: 'mode-text' },
@@ -182,16 +182,10 @@ function modeTile(kind, active) {
 }
 
 // A first-visit guide: a pointer moves between the two choices and "taps" each one,
-// with a short note under them. It shows once per browser.
+// with a short note under them. Only Got it closes it, and then it never shows again
+// in this browser.
 function tour(bar) {
-  const close = () => {
-    markTourDone(); bar.classList.remove('touring'); guide.remove(); bubble.remove();
-    removeEventListener('scroll', onScroll);
-  };
-  // Scrolling the page also dismisses the guide: the visitor has moved on.
-  const startY = globalThis.scrollY || 0;
-  const onScroll = () => { if (Math.abs((globalThis.scrollY || 0) - startY) > 40) close(); };
-  addEventListener('scroll', onScroll, { passive: true });
+  const close = () => { markTourDone(); bar.classList.remove('touring'); guide.remove(); bubble.remove(); };
   const guide = h('div', { class: 'tour-pointer', 'aria-hidden': 'true' }, h('span', { class: 'ripple' }), icon('pointer', 30));
   const bubble = h('div', { class: 'tour', role: 'note' },
     h('strong', { t: 'tour.title' }),

@@ -261,15 +261,20 @@ describe('mode switch', () => {
 });
 
 describe('guide', () => {
-  it('closes when the page is scrolled', async () => {
+  it('stays when the page is scrolled or the mode changes, until Got it', async () => {
     localStorage.clear();
     const { setRole } = await import('../../src/ui/site.js');
     setRole('receiver');
-    expect(document.querySelector('.tour')).not.toBeNull();
     window.scrollY = 200;
     window.dispatchEvent(new Event('scroll'));
-    expect(document.querySelector('.tour')).toBeNull();
+    expect(document.querySelector('.tour')).not.toBeNull();
     window.scrollY = 0;
+    setRole('sender');
+    expect(document.querySelector('.tour')).not.toBeNull();
+    [...document.querySelectorAll('.tour button')].find((b) => b.textContent === 'Got it').click();
+    expect(document.querySelector('.tour')).toBeNull();
+    setRole('receiver');
+    expect(document.querySelector('.tour')).toBeNull();
   });
 });
 
