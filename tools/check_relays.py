@@ -16,7 +16,7 @@ Set RELAY_CHECK=skip to put every well-formed provider in without testing it, fo
 example if the runner's network blocks TURN but you know the server works.
 Only the Python standard library is used. Passwords are never printed.
 """
-import hashlib, hmac, json, os, re, socket, ssl, struct, sys, time, urllib.request
+import hashlib, hmac, json, os, re, socket, ssl, struct, sys, threading, time, urllib.request
 
 MAGIC = 0x2112A442
 ALLOCATE, CREATE_PERM, REFRESH, SEND_IND, DATA_IND = 0x003, 0x008, 0x004, 0x016, 0x017
@@ -144,25 +144,33 @@ def test_turn(host, port, transport, user, pw, seconds=3):
         rb = b.allocate()
         a.permit(rb[0]); b.permit(ra[0])
         b.c.s.settimeout(2)
-        got = 0
+        pings = 0
         for i in range(5):  # make sure data really comes through
             a.send_to(rb, b"ping")
             try:
                 while parse(b.c.recv())[0] != DATA_IND: pass
-                got += 1
+                pings += 1
             except (socket.timeout, TimeoutError): pass
-        if not got: raise RuntimeError("logged in, but no data came through the relay")
-        chunk, sent, recvd = os.urandom(1000), 0, 0
-        b.c.s.settimeout(0.05)
-        start = time.time()
-        while time.time() - start < seconds:  # about 4 Mb/s, enough to see it moves
-            if sent < 500e3 * (time.time() - start): a.send_to(rb, chunk); sent += len(chunk)
-            try:
-                m = b.c.recv()
-                if parse(m)[0] == DATA_IND: recvd += len(parse(m)[2].get(A_DATA, b""))
-            except (socket.timeout, TimeoutError, ssl.SSLError): pass
-        mbps = recvd * 8 / seconds / 1e6
-        return f"login {login_ms:.0f} ms, {got}/5 test messages through, ~{mbps:.1f} Mb/s at a capped test rate"
+        if not pings: raise RuntimeError("logged in, but no data came through the relay")
+        # A short paced run (up to 8 Mb/s) to see data keeps flowing. Runner networks
+        # vary, so the figure is a rough lower bound, not the speed visitors get.
+        got, stop = [0], threading.Event()
+        b.c.s.settimeout(0.5)
+        def rx():
+            while not stop.is_set():
+                try:
+                    m = b.c.recv()
+                    if parse(m)[0] == DATA_IND: got[0] += len(parse(m)[2].get(A_DATA, b""))
+                except Exception: pass
+        th = threading.Thread(target=rx, daemon=True); th.start()
+        chunk, sent, start = os.urandom(1000), 0, time.time()
+        while time.time() - start < seconds:
+            while sent < 1e6 * (time.time() - start): a.send_to(rb, chunk); sent += len(chunk)
+            time.sleep(0.002)
+        time.sleep(1); stop.set(); th.join(2)
+        mbps = got[0] * 8 / seconds / 1e6
+        loss = 100 * (1 - got[0] / max(sent, 1))
+        return f"login {login_ms:.0f} ms, {pings}/5 test messages through, ~{mbps:.1f} Mb/s in a short test ({loss:.0f}% lost)"
     finally:
         a.close(); b.close()
 
