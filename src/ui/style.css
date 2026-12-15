@@ -71,7 +71,6 @@ button, input, select { font: inherit; color: inherit; }
 #info .section:first-child { border-top: 0; padding-top: 48px; }
 .page-cta { margin-top: 36px; }
 .page-cta .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
-.footnav { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; margin-left: -10px; }
 .speed { display: inline-flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 92px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: .76rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .sp { display: flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--muted); }
 .sp-ico { display: grid; place-items: center; width: 14px; height: 14px; }
@@ -125,8 +124,8 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Inputs and buttons */
 .linkrow { display: flex; gap: 8px; }
-input.link { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); font-size: .9rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-input.link:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; background: var(--surface); }
+input.link, select.link { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); font-size: .9rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+input.link:focus, select.link:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; background: var(--surface); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .btn:hover { background: var(--surface-2); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -136,8 +135,6 @@ input.link:focus { outline: 2px solid var(--accent); outline-offset: -1px; borde
 .btn.wide { width: 100%; height: 50px; font-size: 1rem; }
 .card > .btn:not(.wide) { align-self: flex-start; }
 
-.foot .author { margin-top: 4px; }
-.foot .author a { font-weight: 600; }
 
 /* Senders on the receiver */
 .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); color: var(--subtle); text-align: center; }
@@ -222,11 +219,14 @@ dialog .files { overflow-y: auto; max-height: 34vh; border: 1px solid var(--bord
 .qa p { padding: 0 0 18px; color: var(--muted); }
 
 /* Footer */
-#site-footer { border-top: 1px solid var(--border); padding: 32px 0 calc(32px + env(safe-area-inset-bottom)); }
-.foot { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
-.foot p { margin-top: 8px; font-size: .9rem; }
-.foot .disclaimer { flex-basis: 100%; margin: 4px 0 0; padding-top: 16px; border-top: 1px solid var(--border); color: var(--subtle); font-size: .8rem; line-height: 1.5; }
-.footright { display: flex; align-items: center; gap: 12px; }
+#site-footer { border-top: 1px solid var(--border); padding: 16px 0 calc(16px + env(safe-area-inset-bottom)); }
+.foot { display: flex; flex-direction: column; gap: 8px; }
+.foot-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: .85rem; }
+.foot-line a { color: var(--muted); text-decoration: none; }
+.foot-line a:hover { color: var(--text); text-decoration: underline; }
+.foot-line .brand.small { color: var(--text); font-weight: 700; }
+.foot-line .foot-top { margin-left: auto; }
+.foot .disclaimer { margin: 0; color: var(--subtle); font-size: .75rem; line-height: 1.45; }
 
 /* Tablet */
 @media (max-width: 960px) {

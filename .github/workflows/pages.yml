@@ -62,37 +62,30 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Relays (TURN) for networks that keep devices apart. Either or both can be set; the
-      # page checks each one from the visitor's browser and uses the ones that answer.
-      #   ICE_URL (variable): the Cloudflare Worker's address, see docs/cloudflare-turn.md
-      #   TURN_HOST, TURN_USERNAME (variables) and TURN_PASSWORD (secret): a TURN server
-      #   with a fixed login, such as ExpressTURN. The login ends up in the page's code.
-      - name: Which relays are set
+      # Relays (TURN) for networks that keep devices apart, such as university Wi-Fi.
+      # Each provider whose settings are present is tested for real (log in, relay data);
+      # only the ones that pass go into the site, Cloudflare first. See docs/relays.md.
+      #   Cloudflare Worker: variable ICE_URL
+      #   ExpressTURN or any fixed-login TURN server: variable TURN_HOST,
+      #     TURN_USERNAME (variable or secret), secret TURN_PASSWORD.
+      #     That login ends up readable in the page's code.
+      #   RELAY_CHECK=skip (variable) puts them in without the test.
+      - name: Test relays
         env:
           ICE_URL: ${{ vars.ICE_URL }}
           TURN_HOST: ${{ vars.TURN_HOST }}
-          TURN_USERNAME: ${{ vars.TURN_USERNAME }}
+          TURN_USERNAME: ${{ secrets.TURN_USERNAME || vars.TURN_USERNAME }}
           TURN_PASSWORD: ${{ secrets.TURN_PASSWORD }}
+          RELAY_CHECK: ${{ vars.RELAY_CHECK }}
           SITE_ORIGIN: https://${{ github.repository_owner }}.github.io
-        run: |
-          if [ -n "$ICE_URL" ]; then
-            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Origin: ${SITE_ORIGIN,,}" "$ICE_URL" || true)
-            status=$(curl -s -D - -o /dev/null -H "Origin: ${SITE_ORIGIN,,}" "$ICE_URL" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-turn-status"{print $2}' || true)
-            echo "Cloudflare Worker: set, answered HTTP $code, TURN status: ${status:-unknown}"
-          else echo "Cloudflare Worker (ICE_URL): not set"; fi
-          if [ -n "$TURN_HOST" ] && [ -n "$TURN_USERNAME" ] && [ -n "$TURN_PASSWORD" ]; then echo "Fixed TURN server: set ($TURN_HOST)"
-          elif [ -n "$TURN_HOST$TURN_USERNAME$TURN_PASSWORD" ]; then echo "::warning::TURN_HOST, TURN_USERNAME and TURN_PASSWORD must all be set; the fixed TURN server is left out"
-          else echo "Fixed TURN server (TURN_HOST): not set"; fi
+        run: python3 tools/check_relays.py
       - run: npm run build
         env:
           # Optional: set a repository variable RELAY_URL to use your own PeerJS server.
           VITE_RELAY_URL: ${{ vars.RELAY_URL }}
           # Optional: a repository variable ICE_SERVERS (JSON list) adds your own STUN/TURN servers.
           VITE_ICE_SERVERS: ${{ vars.ICE_SERVERS }}
-          VITE_ICE_URL: ${{ vars.ICE_URL }}
-          VITE_TURN_HOST: ${{ vars.TURN_HOST }}
-          VITE_TURN_USERNAME: ${{ vars.TURN_USERNAME }}
-          VITE_TURN_PASSWORD: ${{ secrets.TURN_PASSWORD }}
+          # VITE_ICE_URL and VITE_TURN_* come from the relay test above.
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
