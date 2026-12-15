@@ -51,10 +51,14 @@ export async function receiverKeys() {
   return (keys = { keyPair, pub });
 }
 
-// The simulated phone connects a few seconds after the first-visit guide is closed.
+// The simulated phone connects a few seconds after the first-visit guide is closed,
+// and only while the page is on Receive.
 async function afterGuide() {
-  while (document.querySelector('.tour')) await sleep(400);
-  await sleep(3000);
+  for (;;) {
+    while (document.querySelector('.tour') || document.documentElement.dataset.role === 'sender') await sleep(400);
+    await sleep(3000);
+    if (document.documentElement.dataset.role !== 'sender') return;
+  }
 }
 
 export function startReceiver(sessionId, { onChannel, onStatus }) {
