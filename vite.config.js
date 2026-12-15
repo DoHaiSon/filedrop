@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
     build: {
       target: 'es2022', sourcemap: false,
       // One HTML file per page: the app, then the three pages about it.
-      rollupOptions: { input: ['index.html', 'how.html', 'security.html', 'faq.html', 'turn-test.html'].map((f) => new URL('./' + f, import.meta.url).pathname) },
+      rollupOptions: { input: ['index.html', 'how.html', 'about.html', 'turn-test.html'].map((f) => new URL('./' + f, import.meta.url).pathname) },
     },
     plugins: [{
       name: 'csp',

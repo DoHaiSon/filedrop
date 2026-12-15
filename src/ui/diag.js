@@ -21,9 +21,9 @@ export function diagPanel() {
     catch { bind(copy.lastChild, 'r.copyfail'); }
     setTimeout(() => bind(copy.lastChild, 'diag.copy'), 2000);
   });
-  const el = h('details', { class: 'diag wrap' },
+  const el = h('details', { class: 'diag' },
     h('summary', {}, icon('wifi', 16), h('span', { t: 'diag.title' })),
-    h('p', { class: 'muted small', t: 'diag.hint' }), body, h('div', { class: 'diag-actions' }, copy));
+    body, h('div', { class: 'diag-actions' }, copy));
   // Which of our own relays this browser could reach when the page opened.
   const relays = () => {
     const list = relayReport();
@@ -46,5 +46,6 @@ export function diagPanel() {
       row('diag.states', h('code', { text: a.states.join(' → ') || '…' })),
       row('diag.path', a.route ? h('span', { t: `route.${a.route}` }) : h('span', { text: '—' })))));
   });
-  return el;
+  // The page's padding sits outside the box, so its edges line up with the cards above.
+  return h('div', { class: 'wrap diag-wrap' }, el);
 }

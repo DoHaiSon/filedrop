@@ -533,3 +533,31 @@ dialog.confirm { background: color-mix(in srgb, var(--bg) 82%, #fff 18%); -webki
   .foot-line .brand.small { width: 100%; justify-content: center; }
   .foot-line a.foot-top { position: static; }
 }
+
+/* While files move, soft arrows drift across the background: down on the receiving
+   side, up on the sending side. "Down" is always the bottom of the screen as held,
+   so it stays right when a phone turns between portrait and landscape. */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
+  background-color: var(--accent);
+  -webkit-mask-image: url(./flow.svg); mask-image: url(./flow.svg);
+  -webkit-mask-size: 96px 96px; mask-size: 96px 96px;
+  transition: opacity .6s ease;
+}
+body[data-xfer]::after { opacity: .14; }
+body[data-xfer="down"]::after { animation: flow-down 1.6s linear infinite; }
+body[data-xfer="up"]::after { animation: flow-down 1.6s linear infinite; transform: scaleY(-1); } /* flipped: arrows point and move up */
+body[data-xfer="both"]::after { opacity: .1; animation: flow-down 1.6s linear infinite; }
+@keyframes flow-down { from { -webkit-mask-position: 0 0; mask-position: 0 0; } to { -webkit-mask-position: 0 96px; mask-position: 0 96px; } }
+@media (prefers-reduced-motion: reduce) { body[data-xfer]::after { animation: none; } }
+
+/* How it works: security and FAQ are sections of the same page */
+.two h2 { margin-bottom: 0; }
+#security, #faq { scroll-margin-top: 80px; }
+/* About */
+.about .about-text { font-size: 1.05rem; line-height: 1.65; color: var(--text); margin: 0 0 16px; max-width: 62ch; }
+.about .contact { padding: 24px; margin-top: 28px; }
+.about .contact h2 { font-size: 1.25rem; margin: 0 0 6px; }
+.about .contact p { margin: 0; color: var(--muted); }
+.about .contact-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px !important; }
+.about .contact-links .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }

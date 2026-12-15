@@ -10,17 +10,22 @@ const lastSeen = { up: 0, down: 0 };  // time the last bytes moved
 const IDLE_MS = 3000;
 let timer = null;
 let busy = 0; // transfers under way on this page
+const busyDir = { up: 0, down: 0 };
 
-// Call when a transfer starts. Returns a function to call (once) when it ends.
-export function beginTransfer() {
+// Call when a transfer starts: 'up' when sending, 'down' when receiving.
+// Returns a function to call (once) when it ends.
+export function beginTransfer(dir = 'down') {
   busy++;
+  busyDir[dir]++;
   start();
+  emit();
   let ended = false;
   return () => {
     if (ended) return;
     ended = true;
     busy = Math.max(0, busy - 1);
-    if (!busy) emit();
+    busyDir[dir] = Math.max(0, busyDir[dir] - 1);
+    emit();
   };
 }
 
@@ -40,7 +45,9 @@ export function snapshot() {
   const now = Date.now();
   const on = (d) => now - lastSeen[d] < IDLE_MS;
   const pick = (d) => (on(d) || busy > 0 ? { bps: live[d], src: 'live' } : { bps: null, src: 'none' });
-  return { active: busy > 0 || on('up') || on('down'), up: pick('up'), down: pick('down') };
+  // Which way files are moving, for the background animation.
+  const dir = busyDir.up && busyDir.down ? 'both' : busyDir.up ? 'up' : busyDir.down ? 'down' : null;
+  return { active: busy > 0 || on('up') || on('down'), dir, up: pick('up'), down: pick('down') };
 }
 
 function emit() {
@@ -75,5 +82,5 @@ export function formatBps(bps) {
 }
 
 // For tests.
-export function _reset() { clearInterval(timer); timer = null; for (const d of ['up', 'down']) { bytes[d] = last[d] = live[d] = lastSeen[d] = 0; } busy = 0; listeners.clear(); }
+export function _reset() { clearInterval(timer); timer = null; for (const d of ['up', 'down']) { bytes[d] = last[d] = live[d] = lastSeen[d] = 0; } busy = 0; busyDir.up = busyDir.down = 0; listeners.clear(); }
 export function _step() { step(); }

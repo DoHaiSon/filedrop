@@ -58,6 +58,8 @@ function speedMeter() {
   let lastS = null, hideTimer = null;
   const render = (s) => {
     lastS = s;
+    // Arrows drift across the background while files move: down when receiving, up when sending.
+    if (s.dir) document.body.dataset.xfer = s.dir; else delete document.body.dataset.xfer;
     show(down, s.down, 'speed.down');
     show(up, s.up, 'speed.up');
     if (s.active) {
@@ -75,7 +77,7 @@ function speedMeter() {
 
 function toTop(e) { e.preventDefault(); globalThis.scrollTo?.({ top: 0, behavior: 'smooth' }); }
 
-const PAGES = [['how', 'how.html', 'nav.how'], ['security', 'security.html', 'nav.security'], ['faq', 'faq.html', 'nav.faq']];
+const PAGES = [['how', 'how.html', 'nav.how'], ['about', 'about.html', 'nav.about']];
 
 // page: 'home' (the app itself) or one of the info pages. Each is its own HTML file.
 export function buildShell(page = 'home') {
@@ -112,10 +114,22 @@ export function buildShell(page = 'home') {
   onLangChange(updateTitle);
 }
 
-// The three pages about the app: How it works (with the features), Security, FAQ.
+// The pages about the app. How it works holds the steps, the features, security and
+// the FAQ, About says what the project is and how to reach the author.
 function infoPage(page) {
   const cta = h('p', { class: 'page-cta' }, h('a', { href: './', class: 'btn primary' }, icon('zap', 18), h('span', { t: 'page.cta' })));
-  if (page === 'how') return h('div', {},
+  if (page === 'about') return h('section', { class: 'section' }, h('div', { class: 'wrap narrow about' },
+    h('span', { class: 'bigicon' }, icon('zap', 32)),
+    h('h1', { class: 'page-title', t: 'about.title' }),
+    [1, 2, 3].map((i) => h('p', { class: 'about-text', t: `about.${i}` })),
+    h('div', { class: 'card contact' },
+      h('h2', { t: 'about.contact.t' }),
+      h('p', { t: 'about.contact.d' }),
+      h('p', { class: 'contact-links' },
+        h('a', { href: AUTHOR_URL, rel: 'author noopener', target: '_blank', class: 'btn primary' }, icon('globe', 18), h('span', { t: 'about.contact.btn' })),
+        h('a', { href: REPO_URL, rel: 'noopener', target: '_blank', class: 'btn' }, icon('github', 18), h('span', { t: 'about.source.btn' })))),
+    cta));
+  return h('div', {},
     h('section', { class: 'section' }, h('div', { class: 'wrap' },
       h('h1', { class: 'page-title', t: 'how.title' }),
       h('ol', { class: 'steps' }, [1, 2, 3].map((i) => h('li', { class: 'step' },
@@ -124,15 +138,14 @@ function infoPage(page) {
     h('section', { class: 'section alt' }, h('div', { class: 'wrap' },
       h('h2', { t: 'feat.title' }),
       h('div', { class: 'features' }, [['direct', 'zap'], ['enc', 'lock'], ['size', 'infinity'], ['multi', 'users'], ['private', 'noaccount'], ['any', 'devices']]
-        .map(([k, ic]) => h('div', { class: 'feature' }, h('span', { class: 'ficon' }, icon(ic, 22)), h('h3', { t: `feat.${k}.t` }), h('p', { t: `feat.${k}.d` })))),
+        .map(([k, ic]) => h('div', { class: 'feature' }, h('span', { class: 'ficon' }, icon(ic, 22)), h('h3', { t: `feat.${k}.t` }), h('p', { t: `feat.${k}.d` })))))),
+    h('section', { class: 'section', id: 'security' }, h('div', { class: 'wrap two' },
+      h('div', {}, h('span', { class: 'bigicon' }, icon('shield', 32)), h('h2', { t: 'sec.title' })),
+      h('ul', { class: 'checks' }, [1, 2, 3, 4, 5].map((i) => h('li', {}, icon('check', 18), h('span', { t: `sec.${i}` })))))),
+    h('section', { class: 'section alt', id: 'faq' }, h('div', { class: 'wrap narrow' },
+      h('h2', { t: 'faq.title' }),
+      [1, 2, 3, 4, 5, 6].map((i) => h('details', { class: 'qa' }, h('summary', { t: `faq.${i}.q` }), h('p', { t: `faq.${i}.a` }))),
       cta)));
-  if (page === 'security') return h('section', { class: 'section' }, h('div', { class: 'wrap two' },
-    h('div', {}, h('span', { class: 'bigicon' }, icon('shield', 32)), h('h1', { class: 'page-title', t: 'sec.title' })),
-    h('div', {}, h('ul', { class: 'checks' }, [1, 2, 3, 4, 5].map((i) => h('li', {}, icon('check', 18), h('span', { t: `sec.${i}` })))), cta)));
-  return h('section', { class: 'section' }, h('div', { class: 'wrap narrow' },
-    h('h1', { class: 'page-title', t: 'faq.title' }),
-    [1, 2, 3, 4, 5, 6].map((i) => h('details', { class: 'qa' }, h('summary', { t: `faq.${i}.q` }), h('p', { t: `faq.${i}.a` }))),
-    cta));
 }
 
 function updateTitle() {

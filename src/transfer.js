@@ -129,11 +129,19 @@ class Session extends Emitter {
     }
   }
 
-  async sendCtrl(obj) {
-    if (this.closed) return;
-    const seq = ++this.sendSeq;
-    const frame = await sealFrame(this.keys.sendKey, T_CTRL, CTRL_FILE, seq, seq, enc.encode(JSON.stringify(obj)));
-    this.ch.send(frame);
+  // Control frames are sealed and sent one at a time, so they leave in sequence order.
+  // The other side drops a control frame whose number is not higher than the last one,
+  // so two messages sealed side by side (an ack and a done) must never swap places.
+  sendCtrl(obj) {
+    const run = async () => {
+      if (this.closed) return;
+      const seq = ++this.sendSeq;
+      const frame = await sealFrame(this.keys.sendKey, T_CTRL, CTRL_FILE, seq, seq, enc.encode(JSON.stringify(obj)));
+      if (!this.closed) this.ch.send(frame);
+    };
+    const p = (this._ctrlChain || Promise.resolve()).then(run);
+    this._ctrlChain = p.catch(() => {});
+    return p;
   }
 
   async waitBuffer() {
@@ -227,7 +235,7 @@ export class SenderSession extends Session {
       if (this.closed) throw codedError('closed', 'Connection closed');
       if (!ok) { this.emit('rejected', { batch }); return { accepted: false, files: list }; }
       this.emit('accepted', { batch });
-      if (this._meter) endMeter = beginTransfer();
+      if (this._meter) endMeter = beginTransfer('up');
       let base = 0;
       for (let k = 0; k < files.length; k++) {
         await this._sendFile(files[k], list[k], base, total);
@@ -248,13 +256,25 @@ export class SenderSession extends Session {
     const windowChunks = Math.max(1, Math.floor(this.opts.windowBytes / cs));
     const st = { i, n, acked: 0, nack: new Set(), done: null };
     const doneP = new Promise((r) => { st.done = r; });
-    st.onAck = () => this.emit('progress', { file: meta, bytes: Math.min(size, st.acked * cs), batchBytes: base + Math.min(size, st.acked * cs), batchTotal: total });
+    st.onAck = () => {
+      for (const c of sentBytes.keys()) if (c < st.acked) sentBytes.delete(c);
+      this.emit('progress', { file: meta, bytes: Math.min(size, st.acked * cs), batchBytes: base + Math.min(size, st.acked * cs), batchTotal: total });
+    };
     this.active = st;
     const hasher = Sha256.create();
+    // Chunks sent but not yet acknowledged. A resend uses these same bytes, because
+    // reading a phone's photo twice does not always give identical bytes, and the file
+    // hash covers what was sent the first time.
+    const sentBytes = new Map();
     const send = async (c, fresh) => {
-      const start = c * cs;
-      const data = new Uint8Array(await file.slice(start, start + chunkLength(size, cs, c)).arrayBuffer());
-      if (fresh) hasher.update(data);
+      let data = fresh ? null : sentBytes.get(c);
+      if (!data) {
+        const start = c * cs;
+        data = new Uint8Array(await file.slice(start, start + chunkLength(size, cs, c)).arrayBuffer());
+        if (!fresh) return; // already acknowledged meanwhile
+        hasher.update(data);
+        sentBytes.set(c, data);
+      }
       await this.waitBuffer();
       if (this.closed) return;
       this.ch.send(await sealFrame(this.keys.sendKey, T_DATA, i, c, c + 1, data));
@@ -287,7 +307,7 @@ export class SenderSession extends Session {
     await this.sendCtrl({ t: 'end', i, sha256: sha });
     const res = await Promise.race([doneP, sleep(this.opts.doneTimeoutMs).then(() => ({ ok: false, reason: 'timeout' }))]);
     this.active = null;
-    if (!res.ok) throw codedError(res.reason === 'closed' ? 'closed' : 'fileFailed', `Receiver reported a problem with ${meta.name} (${res.reason || 'unknown'})`, { name: meta.name });
+    if (!res.ok) throw codedError(res.reason === 'closed' ? 'closed' : 'fileFailed', `Receiver reported a problem with ${meta.name} (${res.reason || 'unknown'})`, { name: meta.name, reason: res.reason || 'unknown' });
     st.onAck();
   }
 }
@@ -347,7 +367,7 @@ export class ReceiverSession extends Session {
         meta, n: chunkCount(meta.size, meta.cs), expected: 0, written: 0, pending: new Map(),
         hasher: Sha256.create(), sinkP: null, sink: null, chain: Promise.resolve(), nacked: new Map(),
         expectedSha: null, finished: false, openSink, started: false,
-        endMeter: this._meter ? beginTransfer() : null,
+        endMeter: this._meter ? beginTransfer('down') : null,
       });
     }
     await this.sendCtrl({ t: 'accept', batch });
@@ -371,7 +391,8 @@ export class ReceiverSession extends Session {
     if (!st || st.finished) return;
     const c = f.chunk;
     const windowChunks = Math.max(1, Math.floor(this.opts.windowBytes / st.meta.cs));
-    if (c < st.expected || c >= st.n || st.pending.has(c) || c >= st.expected + 2 * windowChunks) return;
+    if (c < st.expected) { if (st.written >= c + 1) this._scheduleAck(st); return; }
+    if (c >= st.n || st.pending.has(c) || c >= st.expected + 2 * windowChunks) return;
     let pt;
     try {
       pt = await openFrame(this.keys.recvKey, f, c + 1);
@@ -380,6 +401,7 @@ export class ReceiverSession extends Session {
       return;
     }
     if (pt.length !== chunkLength(st.meta.size, st.meta.cs, c)) { this._nack(st, [c], true); return; }
+    if (st.finished || c < st.expected || st.pending.has(c)) return;
     st.pending.set(c, pt);
     if (c > st.expected) {
       const missing = [];
@@ -444,6 +466,7 @@ export class ReceiverSession extends Session {
     }
     this.files.delete(st.meta.i);
     st.endMeter?.();
+    if (!ok) console.warn(`File Drop: ${st.meta.name} failed (${reason})`);
     this.emit('fileDone', { file: st.meta, ok, reason, result });
     await this.sendCtrl({ t: 'done', i: st.meta.i, ok, reason });
   }

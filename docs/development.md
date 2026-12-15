@@ -31,7 +31,7 @@ src/peer.js         PeerJS relay and data channel wrapper
 src/storage.js      folder writing or in-memory download
 src/i18n/           translations (en.js is the reference; every language has the same keys)
 src/ui/             site shell, receiver and sender screens, styles, icons
-src/page.js         entry for how.html, security.html and faq.html
+src/page.js         entry for how.html and about.html
 cloudflare/         optional Worker that hands out Cloudflare TURN credentials
 docs/               logo and screenshots for this README
 src/preview/        simulated other device for the preview build

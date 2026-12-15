@@ -6,8 +6,11 @@
 //    other system folders themselves, so this is never forced on anyone.)
 let dirHandle = null;
 
+// Only on computers: phones and tablets always save to their Downloads.
 export function canUseFolder() {
-  return typeof globalThis.showDirectoryPicker === 'function';
+  const nav = globalThis.navigator || {};
+  const mobile = nav.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent || '');
+  return !mobile && typeof globalThis.showDirectoryPicker === 'function';
 }
 
 export function folderName() {

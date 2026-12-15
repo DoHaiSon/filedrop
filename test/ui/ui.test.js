@@ -156,7 +156,7 @@ describe('languages', () => {
     expect(document.getElementById('site-footer').textContent).toContain('Mã nguồn');
     expect(document.getElementById('site-footer').textContent).toContain('2026 Do Hai Son');
     expect(root.querySelector('input.link').value).toBe(link);
-    expect(document.querySelector('#site-header .mainnav').textContent).toContain('Hỏi đáp');
+    expect(document.querySelector('#site-header .mainnav').textContent).toContain('Giới thiệu');
     await setLang('ja');
     expect(document.querySelector('#role .modes').getAttribute('aria-label')).toBe('このデバイスで何をしますか？');
     await setLang('en');
@@ -234,14 +234,15 @@ describe('pages about the app', () => {
   it('each page shows its own content, and the home page none of it', async () => {
     expect(document.getElementById('info').textContent).toBe('');
     const nav = [...document.querySelectorAll('#site-header .mainnav a')].map((a) => a.getAttribute('href'));
-    expect(nav).toEqual(['how.html', 'security.html', 'faq.html']);
-    for (const [page, text] of [['how', 'Scan with the sending device'], ['security', 'Security, in plain words'], ['faq', "can't connect"]]) {
+    expect(nav).toEqual(['how.html', 'about.html']);
+    for (const [page, text] of [['how', 'Scan with the sending device'], ['how', 'Security, in plain words'], ['how', "can't connect"], ['about', 'open-source project by Do Hai Son']]) {
       document.body.innerHTML = '<header id="site-header"></header><main id="info"></main><footer id="site-footer"></footer>';
       buildShell(page);
       expect(document.getElementById('info').textContent).toContain(text);
       expect(document.querySelector('#site-header .navlink.active').getAttribute('href')).toBe(page + '.html');
-      expect(document.querySelector('#info a.btn').getAttribute('href')).toBe('./');
+      expect(document.querySelector('#info .page-cta a.btn').getAttribute('href')).toBe('./');
     }
+    expect(document.querySelector('#info a[rel~=author]').getAttribute('href')).toBe('https://dohaison.github.io/');
   });
 });
 

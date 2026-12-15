@@ -4,8 +4,8 @@ import { SenderSession, ReceiverSession, cleanName } from '../../src/transfer.js
 import { decodeHeader, T_DATA, T_CTRL } from '../../src/framing.js';
 import { channelPair, randomBlob, memorySink } from './helpers.js';
 
-async function setup({ fault, opts = {}, wrongKey = false, mms } = {}) {
-  const [sCh, rCh] = channelPair({ faultAtoB: fault, maxMessageSize: mms });
+async function setup({ fault, back, opts = {}, wrongKey = false, mms } = {}) {
+  const [sCh, rCh] = channelPair({ faultAtoB: fault, faultBtoA: back, maxMessageSize: mms });
   const rid = await createIdentity();
   const sid = await createIdentity();
   const expected = await keyHash(wrongKey ? (await createIdentity()).pub : rid.pub);
@@ -98,6 +98,51 @@ describe('transfer', () => {
     expect(t.sinks.get('f.bin').bytes()).toEqual(a.bytes);
   });
 
+  it('resends the bytes it first sent, even when reading the file again gives other bytes', async () => {
+    // Like a phone photo whose second read differs: the hash must still match.
+    const dropped = new Set();
+    const fault = (u8) => { const h = decodeHeader(u8); if (h.type === T_DATA && h.chunk % 4 === 1 && !dropped.has(h.chunk)) { dropped.add(h.chunk); return null; } return u8; };
+    const t = await setup({ fault, mms: 16 * 1024, opts: { resendMs: 200 } });
+    await handshake(t);
+    const a = randomBlob(12 * (16 * 1024 - 25));
+    let reads = 0;
+    const realSlice = a.file.slice.bind(a.file);
+    a.file.slice = (s, e) => {
+      const blob = realSlice(s, e);
+      if (++reads <= 12) return blob;
+      return { arrayBuffer: async () => { const b = new Uint8Array(await blob.arrayBuffer()); b[0] ^= 0xff; return b.buffer; } };
+    };
+    const done = [];
+    t.receiver.on('fileDone', (d) => done.push(d));
+    await t.sender.sendBatch([a.file]);
+    expect(dropped.size).toBeGreaterThan(0);
+    expect(done[0].ok).toBe(true);
+    expect(t.sinks.get('f.bin').bytes()).toEqual(a.bytes);
+  });
+
+  it('finishes when acknowledgements get lost: a repeated chunk is acknowledged again', async () => {
+    const t = await setup({ mms: 16 * 1024, opts: { resendMs: 200 } });
+    await handshake(t);
+    let lost = 0;
+    const orig = t.receiver.sendCtrl.bind(t.receiver);
+    t.receiver.sendCtrl = (m) => (m.t === 'ack' && lost < 3 && ++lost ? Promise.resolve() : orig(m));
+    const a = randomBlob(8 * (16 * 1024 - 25));
+    await t.sender.sendBatch([a.file]);
+    expect(lost).toBe(3);
+    expect(t.sinks.get('f.bin').bytes()).toEqual(a.bytes);
+  });
+
+  it('sends control messages in sequence order even when sealing takes uneven time', async () => {
+    const seqs = [];
+    const back = (u8) => { const h = decodeHeader(u8); if (h.type === T_CTRL) seqs.push(h.chunk); return u8; };
+    const t = await setup({ back });
+    await handshake(t);
+    seqs.length = 0;
+    await Promise.all([1, 2, 3, 4, 5].map((k) => t.receiver.sendCtrl({ t: 'ping', k: 'x'.repeat(k * 5000) })));
+    expect(seqs.length).toBe(5);
+    expect(seqs).toEqual([...seqs].sort((x, y) => x - y));
+  });
+
   it('keeps the window: never more than windowBytes unacknowledged', async () => {
     const t = await setup({ mms: 16 * 1024, opts: { windowBytes: 64 * 1024 } });
     await handshake(t);
@@ -120,7 +165,7 @@ describe('transfer', () => {
     // tamper the "end" message hash by replacing sendCtrl for that one message
     const orig = t.sender.sendCtrl.bind(t.sender);
     t.sender.sendCtrl = (m) => orig(m.t === 'end' ? { ...m, sha256: '00'.repeat(32) } : m);
-    await expect(t.sender.sendBatch([randomBlob(5000).file])).rejects.toThrow(/sha256/);
+    await expect(t.sender.sendBatch([randomBlob(5000).file])).rejects.toMatchObject({ code: 'fileFailed', params: { reason: 'sha256' } });
     expect(done[0].ok).toBe(false);
     expect(t.sinks.get('f.bin').state().aborted).toBe(true);
   });

@@ -9,8 +9,8 @@
   <a href="https://dohaison.github.io/filedrop/"><b>Open File Drop</b></a> ·
   <a href="https://dohaison.github.io/filedrop/?demo">Try the demo</a> ·
   <a href="https://dohaison.github.io/filedrop/how.html">How it works</a> ·
-  <a href="https://dohaison.github.io/filedrop/security.html">Security</a> ·
-  <a href="https://dohaison.github.io/filedrop/faq.html">FAQ</a>
+  <a href="https://dohaison.github.io/filedrop/how.html#security">Security</a> ·
+  <a href="https://dohaison.github.io/filedrop/about.html">About</a>
 </p>
 
 <p align="center">

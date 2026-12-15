@@ -26,7 +26,7 @@ describe('speed meter', () => {
   });
 
   it('is idle until file bytes move', () => {
-    expect(snapshot()).toEqual({ active: false, up: { bps: null, src: 'none' }, down: { bps: null, src: 'none' } });
+    expect(snapshot()).toEqual({ active: false, dir: null, up: { bps: null, src: 'none' }, down: { bps: null, src: 'none' } });
   });
 
   it('shows live rates during a transfer, then goes idle', () => {
@@ -46,5 +46,16 @@ describe('speed meter', () => {
     vi.advanceTimersByTime(5000);
     expect(seen.length).toBe(n); // no ticking while idle
     vi.useRealTimers();
+  });
+  it('says which way files are moving', () => {
+    expect(snapshot().dir).toBe(null);
+    const endDown = beginTransfer('down');
+    expect(snapshot().dir).toBe('down');
+    const endUp = beginTransfer('up');
+    expect(snapshot().dir).toBe('both');
+    endDown();
+    expect(snapshot().dir).toBe('up');
+    endUp();
+    expect(snapshot().dir).toBe(null);
   });
 });

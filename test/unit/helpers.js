@@ -1,5 +1,5 @@
 // In-memory channel pair with optional fault injection, for protocol tests.
-export function channelPair({ maxMessageSize = 64 * 1024, faultAtoB } = {}) {
+export function channelPair({ maxMessageSize = 64 * 1024, faultAtoB, faultBtoA } = {}) {
   const mk = () => ({ msgs: [], closeCbs: [], msgCb: null, closed: false });
   const a = mk(), b = mk();
   const make = (self, other, fault) => ({
@@ -22,7 +22,7 @@ export function channelPair({ maxMessageSize = 64 * 1024, faultAtoB } = {}) {
       setTimeout(() => { for (const f of other.closeCbs) f(); }, 0);
     },
   });
-  return [make(a, b, faultAtoB), make(b, a)];
+  return [make(a, b, faultAtoB), make(b, a, faultBtoA)];
 }
 
 export function randomBlob(size, name = 'f.bin') {

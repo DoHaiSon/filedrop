@@ -89,7 +89,11 @@ onLangChange(() => {
 });
 
 export function errorText(e) {
-  if (e?.code && (en['err.' + e.code])) return t('err.' + e.code, e.params || {});
+  if (e?.code && (en['err.' + e.code])) {
+    const text = t('err.' + e.code, e.params || {});
+    const why = String(e.params?.reason || '').split(':')[0];
+    return why && en['err.why.' + why] ? text + ' ' + t('err.why.' + why) : text;
+  }
   return e?.message || String(e);
 }
 
