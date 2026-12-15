@@ -16,7 +16,7 @@ export const STYLES = ['dots', 'chevron', 'arrows', 'streaks'];
 let style = 'chevron'; // chosen by the user on the preview page
 
 // px per second at level 0 and at level 1, per look.
-const RANGE = { dots: [14, 320], chevron: [14, 280], arrows: [10, 150], streaks: [24, 900] };
+const RANGE = { dots: [14, 320], chevron: [14, 420], arrows: [10, 150], streaks: [24, 900] };
 
 let canvas = null;
 let ctx = null;
