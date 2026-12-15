@@ -147,7 +147,7 @@ function infoPage(page) {
         h('p', { class: 'muted', t: 'about.author.d' }),
         h('p', { class: 'contact-links' },
           h('a', { href: AUTHOR_URL, rel: 'author noopener', target: '_blank', class: 'btn primary' }, icon('globe', 18), h('span', { t: 'about.contact.btn' }))))),
-    h('p', { class: 'page-cta' }, cta())));
+    h('p', { class: 'page-cta center' }, cta())));
 
   // Either end can be a phone or a computer, so each end shows both.
   const device = (label) => h('div', { class: 'pd-device' },
