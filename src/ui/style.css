@@ -65,6 +65,13 @@ button, input, select { font: inherit; color: inherit; }
 .mainnav { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .navlink { padding: 8px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: .92rem; font-weight: 500; }
 .navlink:hover { color: var(--text); background: var(--surface-2); }
+.navlink.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.page-title { font-size: clamp(1.8rem, 3.4vw, 2.6rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 32px; }
+.two .page-title { margin-bottom: 0; }
+#info .section:first-child { border-top: 0; padding-top: 48px; }
+.page-cta { margin-top: 36px; }
+.page-cta .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.footnav { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; margin-left: -10px; }
 .speed { display: inline-flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 92px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: .76rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .sp { display: flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--muted); }
 .sp-ico { display: grid; place-items: center; width: 14px; height: 14px; }
@@ -223,7 +230,7 @@ dialog .files { overflow-y: auto; max-height: 34vh; border: 1px solid var(--bord
 
 /* Tablet */
 @media (max-width: 960px) {
-  .navlink { display: none; }
+  .navlink { padding: 8px 8px; font-size: .88rem; }
   .hero { grid-template-columns: 1fr; gap: 32px; padding-top: 36px; }
   .grid2, .two { grid-template-columns: 1fr; }
   .features { grid-template-columns: repeat(2, 1fr); }
@@ -276,10 +283,12 @@ dialog .files { overflow-y: auto; max-height: 34vh; border: 1px solid var(--bord
   .wrap { padding-left: 16px; padding-right: 16px; }
   .bar-inner { gap: 10px; height: 56px; }
   .brand > span:last-child { display: none; }
-  .mainnav { margin-left: 0; flex: 1; justify-content: center; }
   #site-header .langwrap { padding: 0 2px 0 8px; }
   #site-header .lang { font-size: .85rem; }
-  .mainnav { display: none; }
+  .bar-inner { flex-wrap: wrap; height: auto; padding-top: 8px; padding-bottom: 0; row-gap: 4px; }
+  .mainnav { order: 5; flex-basis: 100%; margin: 0 -16px; padding: 0 12px 6px; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  .mainnav::-webkit-scrollbar { display: none; }
+  .navlink { white-space: nowrap; }
   .speed { margin-left: auto; min-width: 0; padding: 3px 8px; font-size: .72rem; }
   .hero { padding-top: 24px; padding-bottom: 24px; gap: 24px; }
   .hero .lead { font-size: 1rem; }

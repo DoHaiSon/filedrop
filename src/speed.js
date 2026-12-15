@@ -56,7 +56,22 @@ const TEST_FILE = 'speedtest.bin';
 const TEST_MS = 2500;
 
 // Download test. Skipped while a transfer is running (the live figure is shown then).
+// The last result is kept for this tab for 10 minutes, so moving between the site's
+// pages doesn't download the test file again. Tapping the meter always measures.
+const CACHE_KEY = 'file-drop.down';
+const CACHE_MS = 10 * 60 * 1000;
+function cached() {
+  try {
+    const v = JSON.parse(globalThis.sessionStorage?.getItem(CACHE_KEY) || 'null');
+    return v && Date.now() - v.at < CACHE_MS && v.bps > 0 ? v.bps : null;
+  } catch { return null; }
+}
+
 export async function measureDownload(force = false, { url = TEST_FILE, fetchImpl = globalThis.fetch } = {}) {
+  if (!force) {
+    const c = cached();
+    if (c) { est.down = c; emit(); return c; }
+  }
   if (measuring || typeof fetchImpl !== 'function') return null;
   if (Date.now() - lastSeen.down < 2500) return null;
   if (!force && globalThis.navigator?.connection?.saveData) return null;
@@ -85,7 +100,10 @@ export async function measureDownload(force = false, { url = TEST_FILE, fetchImp
   } catch { /* aborted or failed: use what arrived */ }
   measuring = false;
   const secs = (t1 - t0) / 1000;
-  if (got > 64 * 1024 && secs > 0.05) est.down = (got * 8) / secs;
+  if (got > 64 * 1024 && secs > 0.05) {
+    est.down = (got * 8) / secs;
+    try { globalThis.sessionStorage?.setItem(CACHE_KEY, JSON.stringify({ bps: est.down, at: Date.now() })); } catch { /* ignore */ }
+  }
   emit();
   return est.down;
 }
@@ -122,5 +140,5 @@ export function formatBps(bps) {
 }
 
 // For tests.
-export function _reset() { clearInterval(timer); timer = null; tick = 0; measuring = false; for (const d of ['up', 'down']) { bytes[d] = last[d] = live[d] = lastSeen[d] = 0; est[d] = null; } estimators.clear(); listeners.clear(); }
+export function _reset() { clearInterval(timer); timer = null; tick = 0; measuring = false; for (const d of ['up', 'down']) { bytes[d] = last[d] = live[d] = lastSeen[d] = 0; est[d] = null; } estimators.clear(); listeners.clear(); try { globalThis.sessionStorage?.removeItem(CACHE_KEY); } catch { /* ignore */ } }
 export function _step() { step(); }

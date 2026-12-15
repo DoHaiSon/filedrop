@@ -32,6 +32,8 @@ The devices first try a direct WebRTC connection, using Google's and PeerJS's pu
 [{"urls": "turns:turn.example.com:443?transport=tcp", "username": "user", "credential": "secret"}]
 ```
 
+Most TURN providers hand out short-lived passwords from an address instead. Set a repository variable `ICE_URL` to that address (it must return the JSON list, or an object with `iceServers`). The page fetches it when it opens, and the build adds its host to the Content Security Policy. For example, Metered's free plan gives an address like `https://<your-app>.metered.live/api/v1/turn/credentials?apiKey=<key>`. That key is visible to anyone who opens the site, so anyone could use your TURN quota.
+
 ## Speed meter
 
 The header shows download and upload speed. During a transfer both are the real traffic of that transfer. Otherwise download comes from a 2.5-second test against `speedtest.bin`, an 8 MB file of random bytes made at build time and served next to the page, and upload is WebRTC's own estimate once the two devices are connected. A static site has nowhere to upload to, so upload shows "—" until then. Tap the meter to test download again.

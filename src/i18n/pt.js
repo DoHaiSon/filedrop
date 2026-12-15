@@ -96,4 +96,7 @@ export default {
   'speed.measuring': 'Medindo…',
   'speed.tap': 'Toque para medir de novo',
   'err.network.hint': 'Isso costuma acontecer quando as duas redes bloqueiam a conexão direta, por exemplo dados móveis num aparelho e o Wi-Fi de uma universidade ou escritório no outro. Coloque os dois no mesmo Wi-Fi e escaneie de novo.',
+  'faq.6.q': 'O remetente diz que não consegue conectar. O que faço?',
+  'faq.6.a': 'Provavelmente as duas redes bloqueiam a conexão direta, por exemplo dados móveis num aparelho e o Wi-Fi de uma universidade ou escritório no outro. Coloque os dois no mesmo Wi-Fi e escaneie de novo. Se você hospeda sua própria cópia, pode adicionar um servidor TURN na porta 443 (veja o README).',
+  'page.cta': 'Abrir o File Drop',
 };

@@ -17,10 +17,31 @@ const DEFAULT_ICE = [
   { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
 ];
 
+// Servers fetched at start from VITE_ICE_URL (see loadIceServers), placed first.
+let fetched = [];
+
 export function iceServers(extra = import.meta.env?.VITE_ICE_SERVERS) {
   let more = [];
   try { if (extra) more = [].concat(JSON.parse(extra)); } catch { /* ignore a bad value */ }
-  return [...more, ...DEFAULT_ICE];
+  return [...fetched, ...more, ...DEFAULT_ICE];
+}
+
+// VITE_ICE_URL: an address that returns an RTCIceServer list as JSON, such as a TURN
+// provider's credentials endpoint (Metered) or a small Cloudflare Worker. TURN providers
+// hand out short-lived passwords this way, so they can't be written into the build.
+// Asked once when the page starts; if it fails or is slow, the defaults are used.
+export async function loadIceServers(url = import.meta.env?.VITE_ICE_URL, { fetchImpl = globalThis.fetch, timeoutMs = 4000 } = {}) {
+  if (!url || typeof fetchImpl !== 'function') return fetched;
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => ctrl?.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(url, { cache: 'no-store', signal: ctrl?.signal, credentials: 'omit' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const body = await res.json();
+    const list = [].concat(Array.isArray(body) ? body : body?.iceServers || []);
+    fetched = list.filter((s) => s && (typeof s.urls === 'string' || Array.isArray(s.urls)));
+  } catch { fetched = []; } finally { clearTimeout(timer); }
+  return fetched;
 }
 
 export function relayOptions(url = import.meta.env?.VITE_RELAY_URL || DEFAULT_RELAY) {
@@ -93,7 +114,9 @@ function whenOpen(conn, ms = 30000) {
     if (conn.open) return resolve(conn);
     const t = setTimeout(() => reject(codedError('direct', 'Could not open a direct connection')), ms);
     conn.on('open', () => { clearTimeout(t); resolve(conn); });
-    conn.on('error', (e) => { clearTimeout(t); reject(e); });
+    // PeerJS reports a failed WebRTC negotiation as "Negotiation of connection to … failed":
+    // no network path between the two devices. Say that, not PeerJS's wording.
+    conn.on('error', (e) => { clearTimeout(t); reject(codedError('direct', String(e?.type || e?.message || e))); });
     // Fail as soon as WebRTC gives up on every path, instead of waiting for the timeout.
     const pc = conn.peerConnection;
     pc?.addEventListener?.('iceconnectionstatechange', () => {
@@ -128,6 +151,7 @@ export function connectSender(sessionId, { PeerClass = Peer, options = relayOpti
     const t = setTimeout(() => fail(codedError('connTimeout', 'Timed out connecting to the receiver')), timeoutMs);
     peer.on('error', (e) => {
       if (e?.type === 'peer-unavailable') fail(codedError('notFound', 'Receiver not found'));
+      else if (e?.type === 'negotiation-failed' || /negotiation/i.test(e?.message || '')) fail(codedError('direct', 'No network path between the devices'));
       else if (e?.type === 'network' || e?.type === 'server-error' || e?.type === 'socket-error') fail(codedError('relay', 'Cannot reach the relay server'));
       else fail(codedError('relay', String(e?.type || e?.message || e)));
     });

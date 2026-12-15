@@ -7,7 +7,9 @@ export default defineConfig(({ mode }) => {
   const relay = new URL(env.VITE_RELAY_URL || 'wss://0.peerjs.com/');
   const secure = relay.protocol === 'wss:' || relay.protocol === 'https:';
   const host = relay.host;
-  const connect = `'self' ${secure ? 'wss' : 'ws'}://${host} ${secure ? 'https' : 'http'}://${host}`;
+  let connect = `'self' ${secure ? 'wss' : 'ws'}://${host} ${secure ? 'https' : 'http'}://${host}`;
+  // The page may also fetch TURN credentials from VITE_ICE_URL.
+  if (env.VITE_ICE_URL) connect += ' ' + new URL(env.VITE_ICE_URL).origin;
   const csp = [
     "default-src 'self'",
     "script-src 'self'",
@@ -21,7 +23,11 @@ export default defineConfig(({ mode }) => {
   const preview = mode === 'preview';
   return {
     base: env.VITE_BASE || './',
-    build: { target: 'es2022', sourcemap: false },
+    build: {
+      target: 'es2022', sourcemap: false,
+      // One HTML file per page: the app, then the three pages about it.
+      rollupOptions: { input: ['index.html', 'how.html', 'security.html', 'faq.html'].map((f) => new URL('./' + f, import.meta.url).pathname) },
+    },
     plugins: [{
       // speedtest.bin: 8 MB of random bytes for the header's download test (random so
       // nothing on the way can compress it). Made at build time, not kept in the repo.

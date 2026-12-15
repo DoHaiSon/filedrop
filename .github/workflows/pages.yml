@@ -68,6 +68,7 @@ jobs:
           VITE_RELAY_URL: ${{ vars.RELAY_URL }}
           # Optional: a repository variable ICE_SERVERS (JSON list) adds your own STUN/TURN servers.
           VITE_ICE_SERVERS: ${{ vars.ICE_SERVERS }}
+          VITE_ICE_URL: ${{ vars.ICE_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

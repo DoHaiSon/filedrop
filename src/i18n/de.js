@@ -96,4 +96,7 @@ export default {
   'speed.measuring': 'Wird gemessen…',
   'speed.tap': 'Tippen, um erneut zu messen',
   'err.network.hint': 'Meist blockieren die beiden Netze eine direkte Verbindung, etwa mobile Daten auf dem einen Gerät und das WLAN einer Uni oder Firma auf dem anderen. Verbinden Sie beide Geräte mit demselben WLAN und scannen Sie erneut.',
+  'faq.6.q': 'Der Sender kann keine Verbindung herstellen. Was tun?',
+  'faq.6.a': 'Wahrscheinlich blockieren die beiden Netze eine direkte Verbindung, etwa mobile Daten auf dem einen Gerät und das WLAN einer Uni oder Firma auf dem anderen. Verbinden Sie beide Geräte mit demselben WLAN und scannen Sie erneut. Wer eine eigene Kopie betreibt, kann einen TURN-Server auf Port 443 hinzufügen (siehe README).',
+  'page.cta': 'File Drop öffnen',
 };

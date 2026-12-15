@@ -1,4 +1,5 @@
 import { measureDownload } from './speed.js';
+import { loadIceServers } from './peer.js';
 import './ui/style.css';
 import { parseReceiverLink } from './id.js';
 import { detectLang, setLang, errorText, bind } from './i18n/index.js';
@@ -50,7 +51,9 @@ function takeLink() {
 }
 
 async function start() {
-  await setLang(detectLang());
+  // TURN credentials (if this build has a VITE_ICE_URL) are fetched alongside the language.
+  await Promise.all([setLang(detectLang()), PREVIEW ? null : loadIceServers()]);
+  root.querySelector('.loading')?.remove(); // the placeholder shown until the script runs
   buildShell();
   onModeChoose((mode) => { show(mode); scrollTo({ top: 0, behavior: 'smooth' }); });
   if (!globalThis.crypto?.subtle || (!PREVIEW && !globalThis.RTCPeerConnection)) {

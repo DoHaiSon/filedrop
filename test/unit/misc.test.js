@@ -39,3 +39,18 @@ describe('device and formatting', () => {
     expect(relayOptions('ws://localhost:9000/myapp?key=abc')).toMatchObject({ host: 'localhost', port: 9000, secure: false, path: '/myapp', key: 'abc' });
   });
 });
+
+describe('TURN credentials from VITE_ICE_URL', () => {
+  it('puts fetched servers first and falls back on failure', async () => {
+    const { loadIceServers, iceServers } = await import('../../src/peer.js');
+    const turn = { urls: 'turns:turn.example.com:443?transport=tcp', username: 'u', credential: 'c' };
+    await loadIceServers('https://ice.example.com/c', { fetchImpl: async () => ({ ok: true, json: async () => [turn, { bad: 1 }] }) });
+    expect(iceServers('')[0]).toEqual(turn);
+    expect(iceServers('').some((s) => s.bad)).toBe(false);
+    await loadIceServers('https://ice.example.com/c', { fetchImpl: async () => ({ ok: false, status: 401 }) });
+    expect(iceServers('')[0].urls).not.toBe(turn.urls);
+    await loadIceServers('https://ice.example.com/c', { fetchImpl: async () => ({ ok: true, json: async () => ({ iceServers: [turn] }) }) });
+    expect(iceServers('')[0]).toEqual(turn);
+    await loadIceServers('https://ice.example.com/c', { fetchImpl: async () => { throw new Error('offline'); } });
+  });
+});

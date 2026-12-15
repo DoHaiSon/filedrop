@@ -53,36 +53,25 @@ function speedMeter() {
 
 function toTop(e) { e.preventDefault(); globalThis.scrollTo?.({ top: 0, behavior: 'smooth' }); }
 
-export function buildShell() {
+const PAGES = [['how', 'how.html', 'nav.how'], ['security', 'security.html', 'nav.security'], ['faq', 'faq.html', 'nav.faq']];
+
+// page: 'home' (the app itself) or one of the info pages. Each is its own HTML file.
+export function buildShell(page = 'home') {
+  const home = page === 'home';
   const header = document.getElementById('site-header');
   header.replaceChildren(h('div', { class: 'wrap bar-inner' },
-    h('a', { href: '#', class: 'brand', 'aria-label': 'File Drop', onclick: toTop }, h('span', { class: 'logo' }, icon('zap', 18)), h('span', { text: 'File Drop' })),
+    h('a', { href: './', class: 'brand', 'aria-label': 'File Drop', onclick: home ? toTop : null }, h('span', { class: 'logo' }, icon('zap', 18)), h('span', { text: 'File Drop' })),
     h('nav', { class: 'mainnav' },
-      scrollLink('how', 'nav.how', 'navlink'), scrollLink('security', 'nav.security', 'navlink'), scrollLink('faq', 'nav.faq', 'navlink')),
+      PAGES.map(([id, href, key]) => h('a', { href, class: 'navlink' + (id === page ? ' active' : ''), 'aria-current': id === page ? 'page' : null, t: key }))),
     speedMeter(),
     langSelect('lang-top'),
   ));
 
-  document.getElementById('info').replaceChildren(
-    h('section', { id: 'how', class: 'section' }, h('div', { class: 'wrap' },
-      h('h2', { t: 'how.title' }),
-      h('ol', { class: 'steps' }, [1, 2, 3].map((i) => h('li', { class: 'step' },
-        h('span', { class: 'num', text: String(i) }),
-        h('h3', { t: `how.${i}.t` }), h('p', { t: `how.${i}.d` })))))),
-    h('section', { id: 'features', class: 'section alt' }, h('div', { class: 'wrap' },
-      h('h2', { t: 'feat.title' }),
-      h('div', { class: 'features' }, [['direct', 'zap'], ['enc', 'lock'], ['size', 'infinity'], ['multi', 'users'], ['private', 'noaccount'], ['any', 'devices']]
-        .map(([k, ic]) => h('div', { class: 'feature' }, h('span', { class: 'ficon' }, icon(ic, 22)), h('h3', { t: `feat.${k}.t` }), h('p', { t: `feat.${k}.d` })))))),
-    h('section', { id: 'security', class: 'section' }, h('div', { class: 'wrap two' },
-      h('div', {}, h('span', { class: 'bigicon' }, icon('shield', 32)), h('h2', { t: 'sec.title' })),
-      h('ul', { class: 'checks' }, [1, 2, 3, 4, 5].map((i) => h('li', {}, icon('check', 18), h('span', { t: `sec.${i}` })))))),
-    h('section', { id: 'faq', class: 'section alt' }, h('div', { class: 'wrap narrow' },
-      h('h2', { t: 'faq.title' }),
-      [1, 2, 3, 4, 5].map((i) => h('details', { class: 'qa' }, h('summary', { t: `faq.${i}.q` }), h('p', { t: `faq.${i}.a` }))))),
-  );
+  const info = document.getElementById('info');
+  if (info && !home) info.replaceChildren(infoPage(page));
 
   document.getElementById('site-footer').replaceChildren(h('div', { class: 'wrap foot' },
-    h('div', {}, h('a', { href: '#', class: 'brand small', onclick: toTop }, h('span', { class: 'logo' }, icon('zap', 16)), h('span', { text: 'File Drop' })),
+    h('div', {}, h('a', { href: './', class: 'brand small', onclick: home ? toTop : null }, h('span', { class: 'logo' }, icon('zap', 16)), h('span', { text: 'File Drop' })),
       h('p', { class: 'muted', t: 'footer.text' }),
       h('p', { class: 'muted author' }, h('span', { t: 'footer.author' }), ': ',
         h('a', { href: AUTHOR_URL, rel: 'author noopener', target: '_blank', text: AUTHOR_NAME })),
@@ -90,9 +79,33 @@ export function buildShell() {
         h('a', { href: LICENSE_URL, rel: 'license noopener', target: '_blank', t: ['footer.license', { license: 'GPLv3' }] }), ' ',
         h('a', { href: REPO_URL, rel: 'noopener', target: '_blank', t: 'footer.source' }))),
     h('div', { class: 'footright' }, langSelect('lang-foot'), scrollLink('site-header', 'footer.top', 'navlink')),
+    h('nav', { class: 'footnav' }, PAGES.map(([, href, key]) => h('a', { href, class: 'navlink', t: key }))),
     h('p', { class: 'disclaimer', t: 'footer.disclaimer' })));
 
   onLangChange(updateTitle);
+}
+
+// The three pages about the app: How it works (with the features), Security, FAQ.
+function infoPage(page) {
+  const cta = h('p', { class: 'page-cta' }, h('a', { href: './', class: 'btn primary' }, icon('zap', 18), h('span', { t: 'page.cta' })));
+  if (page === 'how') return h('div', {},
+    h('section', { class: 'section' }, h('div', { class: 'wrap' },
+      h('h1', { class: 'page-title', t: 'how.title' }),
+      h('ol', { class: 'steps' }, [1, 2, 3].map((i) => h('li', { class: 'step' },
+        h('span', { class: 'num', text: String(i) }),
+        h('h3', { t: `how.${i}.t` }), h('p', { t: `how.${i}.d` })))))),
+    h('section', { class: 'section alt' }, h('div', { class: 'wrap' },
+      h('h2', { t: 'feat.title' }),
+      h('div', { class: 'features' }, [['direct', 'zap'], ['enc', 'lock'], ['size', 'infinity'], ['multi', 'users'], ['private', 'noaccount'], ['any', 'devices']]
+        .map(([k, ic]) => h('div', { class: 'feature' }, h('span', { class: 'ficon' }, icon(ic, 22)), h('h3', { t: `feat.${k}.t` }), h('p', { t: `feat.${k}.d` })))),
+      cta)));
+  if (page === 'security') return h('section', { class: 'section' }, h('div', { class: 'wrap two' },
+    h('div', {}, h('span', { class: 'bigicon' }, icon('shield', 32)), h('h1', { class: 'page-title', t: 'sec.title' })),
+    h('div', {}, h('ul', { class: 'checks' }, [1, 2, 3, 4, 5].map((i) => h('li', {}, icon('check', 18), h('span', { t: `sec.${i}` })))), cta)));
+  return h('section', { class: 'section' }, h('div', { class: 'wrap narrow' },
+    h('h1', { class: 'page-title', t: 'faq.title' }),
+    [1, 2, 3, 4, 5, 6].map((i) => h('details', { class: 'qa' }, h('summary', { t: `faq.${i}.q` }), h('p', { t: `faq.${i}.a` }))),
+    cta));
 }
 
 function updateTitle() {

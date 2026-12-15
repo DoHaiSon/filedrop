@@ -162,4 +162,7 @@ export default {
   'speed.measuring': 'Đang đo…',
   'speed.tap': 'Bấm để đo lại',
   'err.network.hint': 'Thường là do mạng của hai thiết bị chặn kết nối trực tiếp, ví dụ một máy dùng 4G và máy kia dùng Wi-Fi trường học hoặc công ty. Bạn thử cho cả hai cùng một mạng Wi-Fi rồi quét lại.',
+  'faq.6.q': 'Máy gửi báo không kết nối được. Tôi nên làm gì?',
+  'faq.6.a': 'Nhiều khả năng mạng của hai thiết bị đang chặn kết nối trực tiếp, ví dụ một máy dùng 4G và máy kia dùng Wi-Fi trường học hoặc công ty. Bạn cho cả hai cùng một mạng Wi-Fi rồi quét lại. Nếu bạn tự chạy một bản riêng, bạn có thể thêm máy chủ TURN qua cổng 443 (xem README).',
+  'page.cta': 'Mở File Drop',
 };
