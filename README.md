@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Receiving three files in File Drop: scan, accept, transfer, download" width="560">
+  <img src="docs/demo.gif" alt="Receiving three files in File Drop: scan, accept, transfer, download" width="552">
 </p>
 
 ## Features

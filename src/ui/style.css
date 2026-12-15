@@ -571,3 +571,17 @@ dialog.confirm { background: color-mix(in srgb, var(--bg) 82%, #fff 18%); -webki
 .about .contact p { margin: 0; color: var(--muted); }
 .about .contact-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px !important; }
 .about .contact-links .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+
+/* Small phones (360 px and below): keep the header on one row and the dialog buttons side by side */
+@media (max-width: 400px) {
+  #site-header .bar-inner { gap: 6px; padding-left: 10px; }
+  #site-header .langwrap > svg:first-child { display: none; }
+  #site-header .langwrap { padding-left: 10px; }
+  .speed { gap: 0; padding: 3px 7px; }
+  .speed .sp-dot { display: none; }
+  dialog.confirm { padding: 18px; }
+  dialog.confirm .actions { gap: 8px; }
+  dialog.confirm .actions .btn { min-width: 0; flex: 1; }
+  .mode { padding: 10px; }
+  .mode-desc { font-size: .78rem; }
+}
