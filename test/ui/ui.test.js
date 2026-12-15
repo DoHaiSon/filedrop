@@ -94,6 +94,25 @@ describe('receiver page', () => {
     await until(() => root.querySelectorAll('.sender').length === 2);
   });
 
+  it('two live tabs of the same browser show as one device', async () => {
+    const root = document.getElementById('app');
+    await runReceiver(root);
+    const target = parseReceiverLink(root.querySelector('input.link').value);
+    await until(() => root.querySelector('.status').textContent.includes('Ready to receive'));
+    const join = async (tag, name) => {
+      const [phone, page] = channelPair();
+      hooks.onChannel(page);
+      const s = new SenderSession(phone, { identity: await createIdentity(), expectedKeyHash: target.keyHash, name, opts: { deviceTag: tag } });
+      await s.start();
+      return s;
+    };
+    await join('ccc', 'Edge · Windows');
+    await until(() => root.querySelectorAll('.sender h3')[0]?.textContent === 'Edge · Windows');
+    await join('ccc', 'Edge · Windows');
+    await tick(300);
+    expect(root.querySelectorAll('.sender').length).toBe(1);
+  });
+
   it('a rejected batch shows on the sender card', async () => {
     const root = document.getElementById('app');
     await runReceiver(root);

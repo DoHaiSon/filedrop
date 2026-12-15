@@ -51,8 +51,17 @@ export function deviceId() {
   } catch { return pageId || (pageId = fresh()); }
 }
 
+// Two tabs opened at the same moment could each make an id before either saved one, and
+// then show as two devices. A lock shared by all tabs of this browser makes the first tab
+// save its id before any other tab looks.
+export async function sharedDeviceId() {
+  const locks = globalThis.navigator?.locks;
+  if (!locks?.request) return deviceId();
+  try { return await locks.request(DEVICE_KEY, () => deviceId()); } catch { return deviceId(); }
+}
+
 export async function deviceTag(receiverKeyHash) {
-  const data = new TextEncoder().encode('file-drop device v1|' + deviceId() + '|' + String(receiverKeyHash));
+  const data = new TextEncoder().encode('file-drop device v1|' + (await sharedDeviceId()) + '|' + String(receiverKeyHash));
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
   return [...d.subarray(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
