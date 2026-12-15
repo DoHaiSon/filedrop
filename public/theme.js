@@ -5,7 +5,7 @@
     var t = localStorage.getItem('file-drop.theme');
     if (t === 'light' || t === 'dark') {
       document.documentElement.setAttribute('data-theme', t);
-      var c = t === 'dark' ? '#0c0c0e' : '#f7f7f8';
+      var c = t === 'dark' ? '#07090d' : '#e6ebf1';
       document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.setAttribute('content', c); });
     }
   } catch (e) { /* storage blocked: follow the device */ }

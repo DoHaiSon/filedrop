@@ -50,13 +50,7 @@ export async function runReceiver(root) {
   const empty = h('div', { class: 'empty' }, icon('devices', 28), h('p', { t: 'r.empty' }));
 
   root.replaceChildren(
-    h('section', { class: 'hero wrap' },
-      h('div', { class: 'hero-text' },
-        h('h1', { t: 'r.hero.title' }),
-        h('p', { class: 'lead', t: 'r.hero.text' }),
-        h('ul', { class: 'chips' }, [['lock', 'chip.e2e'], ['noaccount', 'chip.noacc'], ['infinity', 'chip.nolimit'], ['users', 'chip.multi']]
-          .map(([ic, k]) => h('li', { class: 'chip' }, icon(ic, 16), h('span', { t: k })))),
-      ),
+    h('section', { class: 'wrap workspace' },
       h('div', { class: 'card qrcard' },
         h('h2', { class: 'card-title' }, icon('qr', 20), h('span', { t: 'r.card.title' })),
         h('div', { class: 'qrbox' }, qr),
@@ -64,10 +58,10 @@ export async function runReceiver(root) {
         h('div', { class: 'linkrow' }, linkInput, copyBtn),
         h('p', { class: 'muted small', t: 'r.qrnote' }),
       ),
-    ),
-    h('section', { class: 'wrap grid2' },
-      h('div', { class: 'card' }, h('h2', { class: 'card-title' }, icon('devices', 20), h('span', { t: 'r.devices' })), empty, senders),
-      h('div', { class: 'card' }, h('h2', { class: 'card-title' }, icon('folder', 20), h('span', { t: 'r.save.title' })), saveInfo, saveExtra, folderBtn),
+      h('div', { class: 'stack' },
+        h('div', { class: 'card devices' }, h('h2', { class: 'card-title' }, icon('devices', 20), h('span', { t: 'r.devices' })), empty, senders),
+        h('div', { class: 'card savecard' }, h('h2', { class: 'card-title' }, icon('folder', 20), h('span', { t: 'r.save.title' })), saveInfo, saveExtra, folderBtn),
+      ),
     ),
     diagPanel(),
   );

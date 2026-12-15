@@ -22,8 +22,7 @@ export function runSender(root, target) {
     if (!target) { err.hidden = false; return; }
     connect(root, target);
   });
-  root.replaceChildren(h('section', { class: 'hero wrap' },
-    h('div', { class: 'hero-text' }, h('h1', { t: 's.hero.title' }), h('p', { class: 'lead', t: 's.hero.text' })),
+  root.replaceChildren(h('section', { class: 'wrap sendgrid' },
     h('div', { class: 'card' },
       h('h2', { class: 'card-title' }, icon('qr', 20), h('span', { t: 'r.link.label' })),
       form, err),
