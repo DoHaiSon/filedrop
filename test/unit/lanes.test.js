@@ -56,3 +56,14 @@ describe('lanes over a relay', () => {
     expect(closed).toBe(true);
   }, 15000);
 });
+
+import { lanesFor } from '../../src/transfer.js';
+describe('lanes for Apple devices', () => {
+  it('opens more lanes when either end is Safari on an Apple device', () => {
+    const chrome = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0';
+    const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1';
+    expect(lanesFor(3, chrome, 'Chrome · Windows')).toBe(3);
+    expect(lanesFor(3, iphone, 'Edge · Windows')).toBe(5);
+    expect(lanesFor(3, chrome, 'Safari · iPhone')).toBe(5);
+  });
+});

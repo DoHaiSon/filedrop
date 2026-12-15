@@ -61,7 +61,15 @@ export function cleanName(name) {
 // lost packet and slows itself down each time. The sender then opens a few more connections
 // to the same receiver and spreads the file chunks over all of them. A lane only ever
 // carries chunks sealed with the session's keys, so a lane cannot inject anything.
-export const MAX_LANES = MAX_LANES_DEFAULT; // extra connections besides the main one
+export const MAX_LANES = 5; // extra connections besides the main one (a receiver accepts up to this many)
+// Safari on iPhone and iPad (and Safari on a Mac) moves much less data per connection over a
+// long, lossy relay path than Chrome does, so a transfer with an Apple device on either end
+// opens more lanes.
+const APPLE = /iPhone|iPad|iPod/;
+const isAppleWebKit = (ua) => APPLE.test(ua) || (/Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua));
+export function lanesFor(base, ownUa, peerName) {
+  return isAppleWebKit(ownUa || '') || /iPhone|iPad|Safari/.test(peerName || '') ? Math.max(base, MAX_LANES) : base;
+}
 const laneOwners = new Map(); // token -> receiving session
 
 export async function attachLane(token, ch) {
@@ -327,7 +335,8 @@ export class SenderSession extends Session {
     this._lanesAsked = true;
     const token = randomToken();
     this.sendCtrl({ t: 'lanes', token }).then(() => {
-      for (let k = 0; k < Math.min(MAX_LANES, this.opts.lanes); k++) {
+      const n = lanesFor(this.opts.lanes, globalThis.navigator?.userAgent, this.peerName);
+      for (let k = 0; k < Math.min(MAX_LANES, n); k++) {
         this.ch.openLane(token).then((ch) => this.addLane(ch)).catch(() => {});
       }
     }).catch(() => {});

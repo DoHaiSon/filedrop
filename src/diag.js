@@ -97,7 +97,7 @@ export function xferText(x) {
   if (!x?.chunks) return '';
   const per = (ms) => (ms / x.chunks).toFixed(1);
   const first = x.firstMs != null ? `first data ${x.firstMs} ms after accept, ` : '';
-  return `${first}${x.chunks} chunks of ${Math.round(x.cs / 1024)} KB, ${x.mbps} Mb/s, per chunk read ${per(x.readMs)} ms, encrypt ${per(x.sealMs)} ms, network wait ${per(x.waitMs)} ms, resent ${x.resends}`;
+  return `${first}${x.chunks} chunks of ${Math.round(x.cs / 1024)} KB, ${x.mbps} Mb/s, per chunk read ${per(x.readMs)} ms, encrypt ${per(x.sealMs)} ms, network wait ${per(x.waitMs)} ms, resent ${x.resends}${x.lanes ? `, extra connections ${x.lanes}` : ''}`;
 }
 
 export function summary(list = attempts) {
