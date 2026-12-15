@@ -36,6 +36,18 @@ describe('connection details', () => {
     expect(a.route).toBe('local');
     expect(summary()).toMatch(/path: local/);
   });
+  it("counts the other device's addresses even when the connection never starts", async () => {
+    const pc = fakePc();
+    const added = [];
+    pc.addIceCandidate = async (c) => { added.push(c); };
+    pc.remoteDescription = { sdp: 'v=0\r\na=candidate:1 1 udp 1 9.9.9.9 4000 typ srflx\r\n' };
+    const a = track(pc, 'receiver');
+    pc.fire('signalingstatechange');
+    await pc.addIceCandidate({ candidate: 'candidate:2 1 udp 1 abc.local 5000 typ host' });
+    await pc.addIceCandidate({ candidate: 'candidate:2 1 udp 1 abc.local 5000 typ host' });
+    expect(added.length).toBe(2);
+    expect(a.remote).toMatchObject({ srflx: 1, mdns: 1, relay: 0 });
+  });
   it('tells listeners about changes and keeps the last four attempts', () => {
     let calls = 0;
     onDiag(() => calls++);

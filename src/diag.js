@@ -40,8 +40,28 @@ export function track(pc, role) {
     const k = kindOf(e.candidate);
     if (k in a.local) { a.local[k]++; emit(); }
   });
+  // The other device's addresses, counted as they arrive (in the offer or answer, or one
+  // by one later), so they show even when the connection never gets going.
+  const seen = new Set();
+  const addRemote = (c) => {
+    const line = typeof c === 'string' ? c : c?.candidate;
+    if (!line || seen.has(line)) return;
+    seen.add(line);
+    const k = kindOf({ candidate: line });
+    if (k in a.remote) { a.remote[k]++; emit(); }
+  };
+  const fromSdp = () => {
+    const sdp = pc.remoteDescription?.sdp || '';
+    for (const m of sdp.matchAll(/^a=(candidate:[^\r\n]+)/gm)) addRemote(m[1]);
+  };
+  if (typeof pc.addIceCandidate === 'function') {
+    const add = pc.addIceCandidate.bind(pc);
+    pc.addIceCandidate = (c, ...rest) => { try { addRemote(c); } catch { /* counting only */ } return add(c, ...rest); };
+  }
+  pc.addEventListener('signalingstatechange', fromSdp);
   const collect = async () => {
     try {
+      fromSdp();
       const stats = await pc.getStats();
       const remote = zero();
       stats.forEach((r) => {
@@ -49,14 +69,14 @@ export function track(pc, role) {
         const k = r.candidateType === 'host' && String(r.address || '').endsWith('.local') ? 'mdns' : r.candidateType;
         if (k in remote) remote[k]++;
       });
-      a.remote = remote;
+      for (const k of KINDS) a.remote[k] = Math.max(a.remote[k], remote[k]);
       a.route = await connectionRoute(pc);
     } catch { /* ignore */ }
     emit();
   };
   pc.addEventListener('iceconnectionstatechange', () => {
     push(pc.iceConnectionState);
-    if (['connected', 'completed', 'failed'].includes(pc.iceConnectionState)) collect();
+    if (['connected', 'completed', 'failed', 'disconnected'].includes(pc.iceConnectionState)) collect();
   });
   return a;
 }
