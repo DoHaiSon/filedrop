@@ -87,8 +87,25 @@ jobs:
           VITE_ICE_SERVERS: ${{ vars.ICE_SERVERS }}
           # VITE_ICE_URL and VITE_TURN_* come from the relay test above.
       - uses: actions/configure-pages@v5
+      # Each attempt uploads under its own name, so "Re-run failed jobs" never finds two
+      # packages called github-pages in one run.
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-      - id: deployment
+          name: github-pages-${{ github.run_attempt }}
+      # GitHub sometimes cannot see a package it has only just stored, so a failed
+      # deploy is tried once more after a short wait.
+      - id: deploy1
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - if: steps.deploy1.outcome == 'failure'
+        run: sleep 30
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - id: deployment
+        run: echo "page_url=${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}" >> "$GITHUB_OUTPUT"
