@@ -99,4 +99,10 @@ export default {
   'faq.6.q': 'Der Sender kann keine Verbindung herstellen. Was tun?',
   'faq.6.a': 'Wahrscheinlich blockieren die beiden Netze eine direkte Verbindung, etwa mobile Daten auf dem einen Gerät und das WLAN einer Uni oder Firma auf dem anderen. Verbinden Sie beide Geräte mit demselben WLAN und scannen Sie erneut. Wer eine eigene Kopie betreibt, kann einen TURN-Server auf Port 443 hinzufügen (siehe README).',
   'page.cta': 'File Drop öffnen',
+  'route.local': 'Gleiches Netz',
+  'route.local.d': 'Beide Geräte sind im selben WLAN oder kabelgebundenen Netz, die Dateien verlassen es nicht.',
+  'route.direct': 'Direkt',
+  'route.direct.d': 'Die Dateien gehen über das Internet direkt von einem Gerät zum anderen.',
+  'route.relay': 'Über ein Relay',
+  'route.relay.d': 'Ihre Netze blockieren eine direkte Verbindung, daher leitet ein Relay-Server die Daten weiter. Sie bleiben Ende-zu-Ende-verschlüsselt.',
 };

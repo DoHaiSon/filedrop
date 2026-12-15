@@ -3,6 +3,7 @@ import { newSessionId, buildReceiverLink } from '../id.js';
 import { keyHash } from '../crypto.js';
 import { ReceiverSession } from '../transfer.js';
 import { startReceiver, receiverKeys } from '../peer.js';
+import { routeTag } from './route.js';
 import { canUseFolder, ensureFolder, folderName, openSink, triggerDownload, isSafari } from '../storage.js';
 import { deviceName, formatBytes, formatCode } from '../device.js';
 import { bind, errorText, setText } from '../i18n/index.js';
@@ -121,7 +122,10 @@ export async function runReceiver(root) {
     const card = senderCard();
     empty.hidden = true;
     senders.prepend(card.el);
-    session.on('ready', ({ code, peerName }) => card.ready(peerName, code));
+    session.on('ready', ({ code, peerName }) => {
+      card.ready(peerName, code);
+      channel.route?.().then((r) => r && card.route(r));
+    });
     session.on('offer', (offer) => { dialogQueue.push({ offer, session, card }); showNext(); });
     session.on('fileStart', ({ file }) => { active++; card.start(file); });
     session.on('progress', ({ file, bytes }) => card.progress(file, bytes));
@@ -167,6 +171,7 @@ function senderCard() {
       code.hidden = false;
       code.replaceChildren(h('span', { t: 'card.code' }), ' ', h('strong', { class: 'code', text: formatCode(c) }));
     },
+    route(r) { code.after(routeTag(r)); },
     expect(offer) { bind(current, 'card.accepted', { n: offer.files.length }); },
     start(file) { bind(current, 'card.receiving', { name: file.name }); prog.hidden = false; bar.set(0); setText(amount, ''); },
     progress(file, bytes) {

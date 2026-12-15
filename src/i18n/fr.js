@@ -99,4 +99,10 @@ export default {
   'faq.6.q': 'L’expéditeur n’arrive pas à se connecter. Que faire ?',
   'faq.6.a': 'Les deux réseaux bloquent probablement la connexion directe, par exemple les données mobiles d’un côté et le Wi-Fi d’une université ou d’un bureau de l’autre. Connectez les deux appareils au même Wi-Fi et scannez à nouveau. Si vous hébergez votre propre copie, vous pouvez ajouter un serveur TURN sur le port 443 (voir le README).',
   'page.cta': 'Ouvrir File Drop',
+  'route.local': 'Même réseau',
+  'route.local.d': 'Les deux appareils sont sur le même Wi-Fi ou réseau filaire, les fichiers n’en sortent pas.',
+  'route.direct': 'Directe',
+  'route.direct.d': 'Les fichiers vont directement d’un appareil à l’autre par internet.',
+  'route.relay': 'Via un relais',
+  'route.relay.d': 'Vos réseaux bloquent la connexion directe, un serveur relais transmet donc les données. Elles restent chiffrées de bout en bout.',
 };

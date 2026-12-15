@@ -1,13 +1,13 @@
 // The few icons the site uses (lucide, ISC licence), drawn as inline SVG.
 import {
   createElement, ArrowDown, ArrowUp, ArrowDownToLine, ChevronDown, ArrowUpFromLine, Check, CircleAlert, Copy, Download, FileText, Folder,
-  Globe, Infinity as InfinityIcon, MousePointer2, Lock, MonitorSmartphone, QrCode, ShieldCheck, Upload, UserX, Users, X, Zap,
+  Globe, Infinity as InfinityIcon, MousePointer2, Lock, MonitorSmartphone, QrCode, ShieldCheck, Upload, UserX, Users, Wifi, X, Zap,
 } from 'lucide';
 
 const ICONS = {
   down: ArrowDown, up: ArrowUp, receive: ArrowDownToLine, chevron: ChevronDown, send: ArrowUpFromLine, check: Check, alert: CircleAlert, copy: Copy, download: Download,
   file: FileText, folder: Folder, globe: Globe, pointer: MousePointer2, infinity: InfinityIcon, lock: Lock, devices: MonitorSmartphone,
-  qr: QrCode, shield: ShieldCheck, upload: Upload, noaccount: UserX, users: Users, x: X, zap: Zap,
+  qr: QrCode, shield: ShieldCheck, upload: Upload, noaccount: UserX, users: Users, wifi: Wifi, x: X, zap: Zap,
 };
 
 export function icon(name, size = 20) {

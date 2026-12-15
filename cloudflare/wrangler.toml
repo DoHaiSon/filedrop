@@ -1,0 +1,10 @@
+# Optional: deploy from the command line with `npx wrangler deploy` in this folder,
+# then `npx wrangler secret put TURN_KEY_API_TOKEN`. The dashboard steps in the README
+# do the same without any tools.
+name = "filedrop-turn"
+main = "turn-worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://dohaison.github.io"
+# TURN_KEY_ID = "paste your TURN key ID here, or set it in the dashboard"

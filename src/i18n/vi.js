@@ -165,4 +165,10 @@ export default {
   'faq.6.q': 'Máy gửi báo không kết nối được. Tôi nên làm gì?',
   'faq.6.a': 'Nhiều khả năng mạng của hai thiết bị đang chặn kết nối trực tiếp, ví dụ một máy dùng 4G và máy kia dùng Wi-Fi trường học hoặc công ty. Bạn cho cả hai cùng một mạng Wi-Fi rồi quét lại. Nếu bạn tự chạy một bản riêng, bạn có thể thêm máy chủ TURN qua cổng 443 (xem README).',
   'page.cta': 'Mở File Drop',
+  'route.local': 'Cùng mạng',
+  'route.local.d': 'Hai thiết bị cùng mạng Wi-Fi hoặc mạng dây, nên file không đi ra khỏi mạng đó.',
+  'route.direct': 'Trực tiếp',
+  'route.direct.d': 'File đi thẳng từ thiết bị này sang thiết bị kia qua internet.',
+  'route.relay': 'Qua máy chủ chuyển tiếp',
+  'route.relay.d': 'Mạng của bạn chặn đường truyền thẳng, nên một máy chủ chuyển tiếp chuyển dữ liệu giúp. Dữ liệu vẫn được mã hóa đầu cuối.',
 };

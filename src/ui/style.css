@@ -316,3 +316,8 @@ dialog .files { overflow-y: auto; max-height: 34vh; border: 1px solid var(--bord
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Which network path a connection uses */
+.route { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.route-local { background: var(--ok-soft, var(--surface-2)); color: var(--ok); }
+.route-direct { background: var(--accent-soft); color: var(--accent); }

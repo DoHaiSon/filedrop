@@ -54,3 +54,22 @@ describe('TURN credentials from VITE_ICE_URL', () => {
     await loadIceServers('https://ice.example.com/c', { fetchImpl: async () => { throw new Error('offline'); } });
   });
 });
+
+describe('connection route', () => {
+  const pc = (local, remote, viaTransport = true) => ({
+    getStats: async () => new Map([
+      ['T', viaTransport ? { id: 'T', type: 'transport', selectedCandidatePairId: 'P' } : { id: 'T', type: 'transport' }],
+      ['P', { id: 'P', type: 'candidate-pair', nominated: true, state: 'succeeded', localCandidateId: 'L', remoteCandidateId: 'R' }],
+      ['L', { id: 'L', type: 'local-candidate', candidateType: local }],
+      ['R', { id: 'R', type: 'remote-candidate', candidateType: remote }],
+    ]),
+  });
+  it('tells same network, direct and relayed paths apart', async () => {
+    const { connectionRoute } = await import('../../src/peer.js');
+    expect(await connectionRoute(pc('host', 'host'))).toBe('local');
+    expect(await connectionRoute(pc('host', 'prflx', false))).toBe('local');
+    expect(await connectionRoute(pc('srflx', 'srflx'))).toBe('direct');
+    expect(await connectionRoute(pc('host', 'relay'))).toBe('relay');
+    expect(await connectionRoute(null)).toBe(null);
+  });
+});

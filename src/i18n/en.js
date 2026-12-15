@@ -165,4 +165,10 @@ export default {
   'faq.6.q': 'The sender says it can\'t connect. What can I do?',
   'faq.6.a': 'The two networks are probably blocking a direct connection, for example mobile data on one device and a university or office Wi-Fi on the other. Put both devices on the same Wi-Fi and scan again. If you run your own copy, you can add a TURN server on port 443 (see the README).',
   'page.cta': 'Open File Drop',
+  'route.local': 'Same network',
+  'route.local.d': 'Both devices are on the same Wi-Fi or wired network, so the files never leave it.',
+  'route.direct': 'Direct',
+  'route.direct.d': 'The files go straight from one device to the other over the internet.',
+  'route.relay': 'Through a relay',
+  'route.relay.d': 'Your networks block a direct path, so a relay server passes the data along. It stays end-to-end encrypted.',
 };

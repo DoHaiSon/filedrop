@@ -2,6 +2,7 @@ import { parseReceiverLink } from '../id.js';
 import { createIdentity } from '../crypto.js';
 import { SenderSession } from '../transfer.js';
 import { connectSender } from '../peer.js';
+import { routeTag } from './route.js';
 import { deviceName, formatBytes, formatCode } from '../device.js';
 import { bind, errorText, setText, t } from '../i18n/index.js';
 import { h, progressBar } from './dom.js';
@@ -37,10 +38,10 @@ async function connect(root, target) {
   root.replaceChildren(h('section', { class: 'wrap sendgrid' }, conn, work));
   const setStatus = (state, key, params) => { status.dataset.state = state; bind(status.lastChild, key, params); };
 
-  let session;
+  let session, channel;
   try {
     const identity = await createIdentity();
-    const { channel } = await connectSender(target.sessionId);
+    ({ channel } = await connectSender(target.sessionId));
     session = new SenderSession(channel, { identity, expectedKeyHash: target.keyHash, name: deviceName() });
     const code = await session.start();
     session.on('closed', () => { setStatus('bad', 's.closed'); work.hidden = true; codeBox.hidden = true; });
@@ -52,6 +53,7 @@ async function connect(root, target) {
       h('strong', { class: 'code', text: formatCode(code) }),
       h('span', { class: 'muted small', t: 's.codehint' }),
     );
+    channel.route?.().then((r) => r && codeBox.append(routeTag(r)));
   } catch (e) {
     setStatus('bad', 'card.error', { msg: () => errorText(e) });
     if (e?.code === 'direct' || e?.code === 'connTimeout') conn.append(h('p', { class: 'muted small', t: 'err.network.hint' }));

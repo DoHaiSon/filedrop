@@ -99,4 +99,10 @@ export default {
   'faq.6.q': 'O remetente diz que não consegue conectar. O que faço?',
   'faq.6.a': 'Provavelmente as duas redes bloqueiam a conexão direta, por exemplo dados móveis num aparelho e o Wi-Fi de uma universidade ou escritório no outro. Coloque os dois no mesmo Wi-Fi e escaneie de novo. Se você hospeda sua própria cópia, pode adicionar um servidor TURN na porta 443 (veja o README).',
   'page.cta': 'Abrir o File Drop',
+  'route.local': 'Mesma rede',
+  'route.local.d': 'Os dois aparelhos estão no mesmo Wi-Fi ou rede cabeada, então os arquivos não saem dela.',
+  'route.direct': 'Direta',
+  'route.direct.d': 'Os arquivos vão direto de um aparelho para o outro pela internet.',
+  'route.relay': 'Por um relay',
+  'route.relay.d': 'Suas redes bloqueiam a conexão direta, então um servidor de relay repassa os dados. Eles continuam criptografados de ponta a ponta.',
 };
