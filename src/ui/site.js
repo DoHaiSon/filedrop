@@ -116,38 +116,78 @@ export function buildShell(page = 'home') {
   onLangChange(updateTitle);
 }
 
-// The pages about the app. How it works holds the steps, the features, security and
-// the FAQ, About says what the project is and how to reach the author.
+// The pages about the app. How it works holds the steps, the paths files take, the
+// features, security and the FAQ. About says what the project is and who made it.
 function infoPage(page) {
-  const cta = h('p', { class: 'page-cta' }, h('a', { href: './', class: 'btn primary' }, icon('zap', 18), h('span', { t: 'page.cta' })));
-  if (page === 'about') return h('section', { class: 'section' }, h('div', { class: 'wrap narrow about' },
-    h('span', { class: 'bigicon' }, icon('zap', 32)),
-    h('h1', { class: 'page-title', t: 'about.title' }),
-    [1, 2, 3].map((i) => h('p', { class: 'about-text', t: `about.${i}` })),
-    h('div', { class: 'card contact' },
-      h('h2', { t: 'about.contact.t' }),
-      h('p', { t: 'about.contact.d' }),
-      h('p', { class: 'contact-links' },
-        h('a', { href: AUTHOR_URL, rel: 'author noopener', target: '_blank', class: 'btn primary' }, icon('globe', 18), h('span', { t: 'about.contact.btn' })),
-        h('a', { href: REPO_URL, rel: 'noopener', target: '_blank', class: 'btn' }, icon('github', 18), h('span', { t: 'about.source.btn' })))),
-    cta));
+  const cta = (cls = '') => h('a', { href: './', class: 'btn primary ' + cls }, icon('zap', 18), h('span', { t: 'page.cta' }));
+  const tile = (ic, title, text) => h('div', { class: 'feature' }, h('span', { class: 'ficon' }, icon(ic, 22)), h('h3', { t: title }), h('p', { t: text }));
+  if (page === 'about') return h('section', { class: 'section' }, h('div', { class: 'wrap mid about' },
+    h('div', { class: 'page-head' },
+      h('span', { class: 'bigicon' }, icon('zap', 32)),
+      h('h1', { class: 'page-title', t: 'about.title' }),
+      h('p', { class: 'page-lead', t: 'about.1' }),
+      h('p', { class: 'page-lead muted', t: 'about.why' })),
+    h('div', { class: 'about-grid' },
+      h('div', { class: 'card about-card' },
+        h('h2', { class: 'with-icon' }, icon('shield', 20), h('span', { t: 'about.privacy.t' })),
+        h('p', { class: 'muted', t: 'about.privacy.d' }),
+        h('p', { class: 'contact-links' }, h('a', { href: 'how.html#security', class: 'btn' }, icon('lock', 18), h('span', { t: 'about.privacy.btn' })))),
+      h('div', { class: 'card about-card' },
+        h('h2', { class: 'with-icon' }, icon('code', 20), h('span', { t: 'about.open.t' })),
+        h('p', { class: 'muted', t: 'about.project.d' }),
+        h('p', { class: 'contact-links' },
+          h('a', { href: REPO_URL, rel: 'noopener', target: '_blank', class: 'btn' }, icon('github', 18), h('span', { t: 'about.source.btn' })),
+          h('a', { href: REPO_URL + '/issues', rel: 'noopener', target: '_blank', class: 'btn' }, icon('alert', 18), h('span', { t: 'about.issue.btn' })))),
+      h('div', { class: 'card about-card' },
+        h('h2', { class: 'with-icon' }, icon('devices', 20), h('span', { t: 'about.built.t' })),
+        h('p', { class: 'muted', t: 'about.built.d' }),
+        h('ul', { class: 'chips' }, ['WebRTC', 'Web Crypto', 'PeerJS', 'Vite', 'Lucide'].map((x) => h('li', { text: x })))),
+      h('div', { class: 'card about-card' },
+        h('h2', { class: 'with-icon' }, icon('globe', 20), h('span', { t: 'about.author.t' })),
+        h('p', { class: 'muted', t: 'about.author.d' }),
+        h('p', { class: 'contact-links' },
+          h('a', { href: AUTHOR_URL, rel: 'author noopener', target: '_blank', class: 'btn primary' }, icon('globe', 18), h('span', { t: 'about.contact.btn' }))))),
+    h('p', { class: 'page-cta' }, cta())));
+
+  // Either end can be a phone or a computer, so each end shows both.
+  const device = (label) => h('div', { class: 'pd-device' },
+    h('span', { class: 'ficon pd-pair' }, icon('phone', 20), h('span', { class: 'pd-or', text: '/' }), icon('laptop', 22)),
+    h('strong', { t: label }), h('span', { class: 'muted small', t: 'how.path.either' }));
+  const paths = [['local', 'wifi'], ['direct', 'globe'], ['relay', 'server']];
   return h('div', {},
     h('section', { class: 'section' }, h('div', { class: 'wrap' },
-      h('h1', { class: 'page-title', t: 'how.title' }),
-      h('ol', { class: 'steps' }, [1, 2, 3].map((i) => h('li', { class: 'step' },
-        h('span', { class: 'num', text: String(i) }),
+      h('div', { class: 'page-head center' },
+        h('h1', { class: 'page-title', t: 'how.title' }),
+        h('p', { class: 'page-lead muted', t: 'how.lead' }),
+        h('p', { class: 'page-cta' }, cta())),
+      h('ol', { class: 'steps flow3' }, [[1, 'qr'], [2, 'scan'], [3, 'send']].map(([i, ic]) => h('li', { class: 'step' },
+        h('div', { class: 'step-top' }, h('span', { class: 'ficon' }, icon(ic, 22)), h('span', { class: 'num', text: String(i) })),
         h('h3', { t: `how.${i}.t` }), h('p', { t: `how.${i}.d` })))))),
-    h('section', { class: 'section alt' }, h('div', { class: 'wrap' },
+    h('section', { class: 'section' }, h('div', { class: 'wrap' },
+      h('h2', { t: 'how.path.title' }),
+      h('div', { class: 'card pathdiag' },
+        h('div', { class: 'pd-server' }, h('span', { class: 'ficon' }, icon('server', 22)),
+          h('div', {}, h('strong', { t: 'how.path.server' }), h('p', { class: 'muted small', t: 'how.path.serverd' }))),
+        h('div', { class: 'pd-row' },
+          device('how.path.sender'),
+          h('div', { class: 'pd-link' }, h('span', { class: 'pd-line' }), h('span', { class: 'pd-label' }, icon('lock', 14), h('span', { t: 'how.path.files' }))),
+          device('how.path.receiver'))),
+      h('div', { class: 'features paths' }, paths.map(([k, ic]) => h('div', { class: `feature pathtile route-${k}` },
+        h('span', { class: 'ficon' }, icon(ic, 22)), h('h3', { t: `route.${k}` }), h('p', { t: `route.${k}.d` })))))),
+    h('section', { class: 'section' }, h('div', { class: 'wrap' },
       h('h2', { t: 'feat.title' }),
       h('div', { class: 'features' }, [['direct', 'zap'], ['enc', 'lock'], ['size', 'infinity'], ['multi', 'users'], ['private', 'noaccount'], ['any', 'devices']]
-        .map(([k, ic]) => h('div', { class: 'feature' }, h('span', { class: 'ficon' }, icon(ic, 22)), h('h3', { t: `feat.${k}.t` }), h('p', { t: `feat.${k}.d` })))))),
-    h('section', { class: 'section', id: 'security' }, h('div', { class: 'wrap two' },
-      h('div', {}, h('span', { class: 'bigicon' }, icon('shield', 32)), h('h2', { t: 'sec.title' })),
-      h('ul', { class: 'checks' }, [1, 2, 3, 4, 5].map((i) => h('li', {}, icon('check', 18), h('span', { t: `sec.${i}` })))))),
-    h('section', { class: 'section alt', id: 'faq' }, h('div', { class: 'wrap narrow' },
+        .map(([k, ic]) => tile(ic, `feat.${k}.t`, `feat.${k}.d`))))),
+    h('section', { class: 'section', id: 'security' }, h('div', { class: 'wrap' },
+      h('h2', { class: 'with-icon' }, icon('shield', 26), h('span', { t: 'sec.title' })),
+      h('div', { class: 'promise' }, h('span', { class: 'ficon' }, icon('cloudoff', 24)),
+        h('div', {}, h('strong', { t: 'sec.nolog.t' }), h('p', { t: 'sec.nolog.d' }))),
+      h('div', { class: 'features sec' }, [['fingerprint', 1], ['badge', 2], ['key', 3], ['lock', 4], ['link', 5]]
+        .map(([ic, i]) => h('div', { class: 'feature' }, h('span', { class: 'ficon' }, icon(ic, 22)), h('p', { t: `sec.${i}` })))))),
+    h('section', { class: 'section', id: 'faq' }, h('div', { class: 'wrap' },
       h('h2', { t: 'faq.title' }),
-      [1, 2, 3, 4, 5, 6].map((i) => h('details', { class: 'qa' }, h('summary', { t: `faq.${i}.q` }), h('p', { t: `faq.${i}.a` }))),
-      cta)));
+      h('div', { class: 'faq-grid' }, [1, 2, 3, 4, 5, 6].map((i) => h('details', { class: 'qa card' }, h('summary', { t: `faq.${i}.q` }), h('p', { t: `faq.${i}.a` })))),
+      h('p', { class: 'page-cta center' }, cta()))));
 }
 
 function updateTitle() {

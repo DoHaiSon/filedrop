@@ -585,3 +585,140 @@ dialog.confirm { background: color-mix(in srgb, var(--bg) 82%, #fff 18%); -webki
   .mode { padding: 10px; }
   .mode-desc { font-size: .78rem; }
 }
+
+/* About and How it works, laid out as cards */
+#info .section { padding: 40px 0; }
+#info .section:first-child { padding-top: 48px; }
+#info .section + .section { padding-top: 8px; }
+#info h1, #info h2, #info h3, #info p { text-wrap: pretty; }
+.wrap.mid { max-width: 920px; }
+.page-head { margin-bottom: 32px; }
+.page-head .page-title { margin-bottom: 14px; }
+.page-head.center { text-align: center; }
+.page-head.center .bigicon { margin-left: auto; margin-right: auto; }
+.page-lead { font-size: 1.1rem; line-height: 1.6; margin: 0 0 10px; }
+.page-head.center .page-lead { max-width: 640px; margin-left: auto; margin-right: auto; }
+.page-head .page-cta { margin-top: 22px; }
+.page-cta.center { text-align: center; }
+#info .section h2 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); margin-bottom: 20px; }
+#info h2.with-icon { display: flex; align-items: center; gap: 10px; }
+#info h2.with-icon .icon { color: var(--accent); }
+#info .features { gap: 16px; }
+#info .feature, #info .step { padding: 22px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#info .feature .ficon { margin-bottom: 14px; }
+#info .feature h3 { font-size: 1.02rem; }
+#info .features.sec .feature p { color: var(--text); font-size: .95rem; line-height: 1.55; }
+#info .features.paths { margin-top: 16px; }
+
+/* Steps with arrows between them on wide screens */
+.steps.flow3 { gap: 40px; }
+.steps.flow3 .step { position: relative; }
+.steps.flow3 .step + .step::before { content: ""; position: absolute; left: -30px; top: 42px; width: 20px; height: 2px; background: var(--border-strong); }
+.steps.flow3 .step + .step::after { content: ""; position: absolute; left: -16px; top: 38px; border: 5px solid transparent; border-left-color: var(--border-strong); }
+.step-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.step-top .ficon { margin: 0; }
+.step-top .num { margin: 0; width: 28px; height: 28px; border-radius: 8px; font-size: .85rem; }
+
+/* Diagram: a server that only introduces, and the encrypted path between two devices */
+.pathdiag { padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 0; }
+.pd-server { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); max-width: 460px; }
+.pd-server .ficon { margin: 0; flex: none; background: var(--surface-2); color: var(--muted); }
+.pd-server p { margin: 2px 0 0; }
+.pd-row { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; width: 100%; max-width: 680px; margin-top: 44px; }
+.pd-row::before, .pd-row::after { content: ""; position: absolute; top: -44px; height: 44px; border-left: 2px dashed var(--border-strong); }
+.pd-row::before { left: 40px; }
+.pd-row::after { right: 40px; }
+.pd-device { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 80px; text-align: center; }
+.pd-device .ficon { margin: 0; width: 56px; height: 56px; border-radius: 16px; }
+.pd-link { position: relative; display: flex; justify-content: center; align-items: center; height: 56px; align-self: start; }
+.pd-line { position: absolute; left: 0; right: 0; top: 50%; height: 3px; border-radius: 2px; background: var(--accent); }
+.pd-label { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: .82rem; font-weight: 600; }
+
+/* FAQ as cards, two columns on wide screens */
+.faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+#info .qa.card { padding: 0 18px; border: 1px solid var(--border); }
+#info .qa.card summary { padding: 16px 30px 16px 0; }
+#info .qa.card p { padding-bottom: 16px; margin: 0; }
+
+/* About: two cards side by side */
+.about-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.about-card { padding: 22px; }
+.about-card h2 { font-size: 1.15rem !important; margin: 0 0 8px !important; }
+.about-card p { margin: 0; }
+.chips { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chips li { padding: 5px 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: .85rem; font-weight: 600; }
+.about .contact-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px !important; }
+.about .contact-links .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+
+@media (max-width: 900px) {
+  #info .features { grid-template-columns: 1fr 1fr; }
+  .steps.flow3 { grid-template-columns: 1fr; gap: 28px; }
+  .steps.flow3 .step + .step::before { left: 40px; top: -22px; width: 2px; height: 16px; }
+  .steps.flow3 .step + .step::after { left: 36px; top: -8px; border: 5px solid transparent; border-top-color: var(--border-strong); border-left-color: transparent; }
+}
+@media (max-width: 640px) {
+  #info .features, .faq-grid, .about-row { grid-template-columns: 1fr; }
+  .pathdiag { padding: 18px 12px; }
+  .pd-row { gap: 8px; }
+  .pd-device { min-width: 64px; font-size: .9rem; }
+  .pd-row::before { left: 32px; }
+  .pd-row::after { right: 32px; }
+  .pd-label { font-size: .75rem; padding: 3px 8px; }
+  .pd-label .icon { display: none; }
+}
+
+/* How it works and About, second pass */
+.pd-row { grid-template-columns: 120px 1fr 120px; gap: 0; }
+.pd-device { min-width: 0; width: 120px; }
+.pd-row::before { top: -22px; left: 60px; right: 60px; height: 22px; border: 2px dashed var(--border-strong); border-bottom: 0; border-radius: 10px 10px 0 0; }
+.pd-row::after { top: -44px; left: 50%; right: auto; height: 22px; border-left: 2px dashed var(--border-strong); transform: translateX(-1px); }
+.pd-link { margin: 0 -28px; }
+.pathtile { --rc: var(--recv); --rc-soft: var(--recv-soft); border-left: 4px solid var(--rc) !important; }
+.pathtile.route-local { --rc: var(--ok); --rc-soft: var(--ok-soft); }
+.pathtile.route-relay { --rc: var(--busy); --rc-soft: color-mix(in srgb, var(--busy) 14%, var(--surface)); }
+.pathtile .ficon { background: var(--rc-soft); color: var(--rc); }
+.pathtile h3 { color: var(--rc); }
+.promise { display: flex; gap: 14px; align-items: flex-start; margin: 4px 0 18px; padding: 18px 20px; border: 1px solid var(--border); border-left: 4px solid var(--ok); border-radius: var(--radius-sm); background: var(--ok-soft); }
+.promise .ficon { margin: 0; flex: none; background: var(--surface); color: var(--ok); }
+.promise strong { display: block; font-size: 1.05rem; margin-bottom: 4px; }
+.promise p { margin: 0; }
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+.about-grid .about-card { display: flex; flex-direction: column; gap: 10px; }
+.about-grid .about-card .contact-links { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 640px) {
+  .about-grid { grid-template-columns: 1fr; }
+  .pd-row { grid-template-columns: 88px 1fr 88px; }
+  .pd-device { width: 88px; }
+  .pd-row::before { left: 44px; right: 44px; }
+  .pd-link { margin: 0 -16px; }
+}
+/* the link line runs from the centre of one device to the other, under the opaque icon tiles */
+.pd-device { position: relative; z-index: 1; }
+.pd-device .ficon.pd-pair { width: 84px; height: 56px; display: flex; gap: 4px; justify-content: center; align-items: center; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 2px solid var(--accent); }
+.pd-or { color: var(--muted); font-weight: 600; font-size: .9rem; }
+.pd-device .small { line-height: 1.3; }
+.pd-link { margin: 0 -60px; z-index: 0; }
+@media (max-width: 640px) {
+  .pd-device .ficon.pd-pair { width: 72px; height: 50px; gap: 2px; }
+  .pd-link { margin: 0 -44px; height: 50px; }
+}
+/* the device tiles sit at the top of the row, so the lines from the server always reach them,
+   even when one label wraps onto two lines */
+.pd-device { align-self: start; }
+.pd-device::before { content: ""; position: absolute; top: -22px; left: 50%; height: 22px; border-left: 2px dashed var(--border-strong); transform: translateX(-1px); }
+.pd-row::before { border-left: 0; border-right: 0; border-radius: 0; }
+#info .features.paths { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 640px) { #info .features.paths { grid-template-columns: 1fr; } }
+/* the encrypted link now stops at the edges of the two device tiles, and the labels stay on one line */
+.pd-row { grid-template-columns: 150px 1fr 150px; }
+.pd-device { width: 150px; }
+.pd-device strong { white-space: nowrap; }
+.pd-row::before { left: 75px; right: 75px; }
+.pd-link { margin: 0 -33px; z-index: auto; }
+@media (max-width: 640px) {
+  .pd-row { grid-template-columns: 104px 1fr 104px; }
+  .pd-device { width: 104px; }
+  .pd-device strong { font-size: .85rem; }
+  .pd-row::before { left: 52px; right: 52px; }
+  .pd-link { margin: 0 -16px; }
+}

@@ -69,7 +69,10 @@ async function start() {
   onModeChoose((mode) => { show(mode); scrollTo({ top: 0, behavior: 'smooth' }); });
   if (!globalThis.crypto?.subtle || (!DEMO && !globalThis.RTCPeerConnection)) {
     setRole('receiver');
-    root.replaceChildren(h('div', { class: 'wrap' }, bind(h('p', { class: 'warn' }), 'err.unsupported')));
+    // Every way of sending (same network, direct, relay) runs over WebRTC, and the files are
+    // always encrypted, so without either one nothing can be sent. Say which one is missing.
+    const why = !globalThis.RTCPeerConnection ? 'err.noWebrtc' : 'err.noSecure';
+    root.replaceChildren(h('div', { class: 'wrap' }, bind(h('p', { class: 'warn' }), why)));
     return;
   }
   // A link pasted into the address bar while the page is open.

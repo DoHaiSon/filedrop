@@ -325,7 +325,7 @@ describe('pages about the app', () => {
     expect(document.getElementById('info').textContent).toBe('');
     const nav = [...document.querySelectorAll('#site-header .mainnav a')].map((a) => a.getAttribute('href'));
     expect(nav).toEqual(['how.html', 'about.html']);
-    for (const [page, text] of [['how', 'Scan with the sending device'], ['how', 'Security, in plain words'], ['how', "can't connect"], ['about', 'open-source project by Do Hai Son']]) {
+    for (const [page, text] of [['how', 'Scan with the sending device'], ['how', 'Security, in plain words'], ['how', "can't connect"], ['about', 'independent project by Do Hai Son']]) {
       document.body.innerHTML = '<header id="site-header"></header><main id="info"></main><footer id="site-footer"></footer>';
       buildShell(page);
       expect(document.getElementById('info').textContent).toContain(text);

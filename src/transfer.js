@@ -93,6 +93,9 @@ class Session extends Emitter {
     this.name = String(name || '').slice(0, 64);
     this.opts = { ...DEFAULTS, ...opts };
     this.keys = null;
+    // Frames can arrive while this side is still working out the keys (the other side
+    // finished first and sent at once). They wait here instead of being dropped.
+    this._keysReady = new Promise((r) => { this._setKeysReady = r; });
     this.peerName = '';
     this.closed = false;
     this.sendSeq = 0;
@@ -155,7 +158,10 @@ class Session extends Emitter {
       w(msg);
       return;
     }
-    if (!this.keys) return;
+    if (!this.keys) {
+      await Promise.race([this._keysReady, new Promise((r) => setTimeout(r, this.opts.helloTimeoutMs || 20000))]);
+      if (!this.keys || this.closed) return;
+    }
     if (f.type === T_CTRL) {
       if (f.file !== CTRL_FILE || f.chunk <= this.recvSeq) return; // replay or garbage
       const pt = await openFrame(this.keys.recvKey, f, f.chunk);
@@ -301,6 +307,7 @@ export class SenderSession extends Session {
       throw codedError('keyMismatch', "The receiver's key does not match the QR code");
     }
     this.keys = await deriveSession(this.identity, peerPub, 'sender', this.opts.extractableKeys);
+    this._setKeysReady();
     this._startHeartbeat();
     this.peerName = peerName;
     this.emit('ready', { code: this.keys.code, peerName });
@@ -516,6 +523,7 @@ export class ReceiverSession extends Session {
   async start() {
     const { peerPub, peerName, peerDevice } = await this._handshake();
     this.keys = await deriveSession(this.identity, peerPub, 'receiver', this.opts.extractableKeys);
+    this._setKeysReady();
     this._startHeartbeat();
     this.peerName = peerName;
     this.peerDevice = peerDevice;
