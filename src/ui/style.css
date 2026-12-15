@@ -318,6 +318,45 @@ dialog .files { overflow-y: auto; max-height: 34vh; border: 1px solid var(--bord
 }
 
 /* Which network path a connection uses */
-.route { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
-.route-local { background: var(--ok-soft, var(--surface-2)); color: var(--ok); }
-.route-direct { background: var(--accent-soft); color: var(--accent); }
+
+/* Connection path card */
+.routecard { --rc: var(--recv); --rc-soft: var(--recv-soft); display: flex; gap: 14px; align-items: flex-start; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--border); border-left: 4px solid var(--rc); border-radius: var(--radius-sm); background: var(--surface); animation: route-in .45s ease both; }
+.routecard.route-local { --rc: var(--ok); --rc-soft: var(--ok-soft); }
+.routecard.route-relay { --rc: var(--busy); --rc-soft: color-mix(in srgb, var(--busy) 14%, var(--surface)); }
+.route-icon { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--rc-soft); color: var(--rc); }
+.route-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--rc); opacity: 0; animation: route-ring 2.2s ease-out infinite; }
+.route-body { min-width: 0; flex: 1; }
+.route-body p { margin: 0; }
+.route-kicker { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--subtle); }
+.route-name { font-weight: 700; font-size: 1.05rem; color: var(--rc); }
+.route-desc { font-size: .85rem; color: var(--muted); margin-top: 2px !important; }
+.route-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 12px 0 0; padding: 0; position: relative; }
+.route-steps::before { content: ""; position: absolute; top: 5px; left: 16%; right: 16%; height: 2px; background: var(--border); }
+.route-steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .72rem; color: var(--subtle); text-align: center; }
+.route-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); z-index: 1; }
+.route-steps li.past .route-dot { border-color: var(--subtle); background: var(--surface-2); }
+.route-steps li.on { color: var(--rc); font-weight: 700; }
+.route-steps li.on .route-dot { background: var(--rc); border-color: var(--rc); box-shadow: 0 0 0 4px var(--rc-soft); animation: route-pulse 1.8s ease-in-out infinite; }
+@keyframes route-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes route-ring { 0% { transform: scale(.85); opacity: .7; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes route-pulse { 50% { box-shadow: 0 0 0 7px var(--rc-soft); } }
+.sender .routecard { margin: 10px 0 4px; }
+@media (prefers-reduced-motion: reduce) { .routecard, .route-ring, .route-steps li.on .route-dot { animation: none; } }
+
+/* Connection details */
+.diag { margin-top: 8px; margin-bottom: 28px; }
+.diag > summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--muted); font-size: .9rem; font-weight: 600; padding: 6px 0; list-style: none; }
+.diag > summary::-webkit-details-marker { display: none; }
+.diag > summary::after { content: "▾"; font-size: .8em; transition: transform .2s; }
+.diag[open] > summary::after { transform: rotate(180deg); }
+.diag[open] { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.diag-attempt { padding: 10px 0; border-top: 1px solid var(--border); display: grid; gap: 6px; }
+.diag-row { display: grid; grid-template-columns: 150px 1fr; gap: 10px; font-size: .85rem; align-items: center; }
+.diag-row code { font-size: .8rem; word-break: break-word; }
+.diag-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dchip { display: inline-flex; gap: 5px; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: .75rem; background: var(--surface-2); color: var(--subtle); }
+.dchip b { font-weight: 700; }
+.dchip.on { background: var(--ok-soft); color: var(--ok); }
+.diag-actions { margin-top: 10px; }
+@media (max-width: 560px) { .diag-row { grid-template-columns: 1fr; gap: 2px; } .routecard { padding: 12px; gap: 10px; } .route-icon { width: 38px; height: 38px; } }
+.btn.small { padding: 6px 12px; font-size: .85rem; gap: 6px; }

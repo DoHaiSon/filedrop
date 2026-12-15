@@ -1,13 +1,14 @@
 import { parseReceiverLink } from '../id.js';
 import { createIdentity } from '../crypto.js';
 import { SenderSession } from '../transfer.js';
-import { connectSender } from '../peer.js';
+import { net } from '../net.js';
 import { routeTag } from './route.js';
 import { deviceName, formatBytes, formatCode } from '../device.js';
 import { bind, errorText, setText, t } from '../i18n/index.js';
 import { h, progressBar } from './dom.js';
 import { icon } from './icons.js';
 import { setRole } from './site.js';
+import { diagPanel } from './diag.js';
 
 export function runSender(root, target) {
   setRole('sender');
@@ -35,13 +36,13 @@ async function connect(root, target) {
   const codeBox = h('div', { class: 'codebox big', hidden: true });
   const conn = h('div', { class: 'card' }, h('h2', { class: 'card-title' }, icon('devices', 20), h('span', { t: 's.hero.title' })), status, codeBox);
   const work = h('div', { class: 'card', hidden: true });
-  root.replaceChildren(h('section', { class: 'wrap sendgrid' }, conn, work));
+  root.replaceChildren(h('section', { class: 'wrap sendgrid' }, conn, work), diagPanel());
   const setStatus = (state, key, params) => { status.dataset.state = state; bind(status.lastChild, key, params); };
 
   let session, channel;
   try {
     const identity = await createIdentity();
-    ({ channel } = await connectSender(target.sessionId));
+    ({ channel } = await net.connectSender(target.sessionId));
     session = new SenderSession(channel, { identity, expectedKeyHash: target.keyHash, name: deviceName() });
     const code = await session.start();
     session.on('closed', () => { setStatus('bad', 's.closed'); work.hidden = true; codeBox.hidden = true; });
@@ -53,7 +54,7 @@ async function connect(root, target) {
       h('strong', { class: 'code', text: formatCode(code) }),
       h('span', { class: 'muted small', t: 's.codehint' }),
     );
-    channel.route?.().then((r) => r && codeBox.append(routeTag(r)));
+    channel.route?.().then((r) => r && codeBox.after(routeTag(r)));
   } catch (e) {
     setStatus('bad', 'card.error', { msg: () => errorText(e) });
     if (e?.code === 'direct' || e?.code === 'connTimeout') conn.append(h('p', { class: 'muted small', t: 'err.network.hint' }));

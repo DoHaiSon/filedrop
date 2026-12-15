@@ -2,8 +2,9 @@ import QRCode from 'qrcode';
 import { newSessionId, buildReceiverLink } from '../id.js';
 import { keyHash } from '../crypto.js';
 import { ReceiverSession } from '../transfer.js';
-import { startReceiver, receiverKeys } from '../peer.js';
+import { net } from '../net.js';
 import { routeTag } from './route.js';
+import { diagPanel } from './diag.js';
 import { canUseFolder, ensureFolder, folderName, openSink, triggerDownload, isSafari } from '../storage.js';
 import { deviceName, formatBytes, formatCode } from '../device.js';
 import { bind, errorText, setText } from '../i18n/index.js';
@@ -21,7 +22,7 @@ function setStatus(el, state, key) { el.dataset.state = state; bind(el.lastChild
 export async function runReceiver(root) {
   setRole('receiver');
   const sessionId = newSessionId();
-  const identity = await receiverKeys();
+  const identity = await net.receiverKeys();
   const base = location.href.split('#')[0];
   const link = buildReceiverLink(base, sessionId, await keyHash(identity.pub));
 
@@ -68,6 +69,7 @@ export async function runReceiver(root) {
       h('div', { class: 'card' }, h('h2', { class: 'card-title' }, icon('devices', 20), h('span', { t: 'r.devices' })), empty, senders),
       h('div', { class: 'card' }, h('h2', { class: 'card-title' }, icon('folder', 20), h('span', { t: 'r.save.title' })), saveInfo, saveExtra, folderBtn),
     ),
+    diagPanel(),
   );
 
   const dialogQueue = [];
@@ -135,7 +137,7 @@ export async function runReceiver(root) {
     session.start().catch((e) => session.fail(e));
   };
 
-  startReceiver(sessionId, {
+  net.startReceiver(sessionId, {
     onChannel,
     onStatus: (s, e) => {
       if (s === 'online') setStatus(stat, 'ok', 'r.status.ready');
@@ -171,7 +173,7 @@ function senderCard() {
       code.hidden = false;
       code.replaceChildren(h('span', { t: 'card.code' }), ' ', h('strong', { class: 'code', text: formatCode(c) }));
     },
-    route(r) { code.after(routeTag(r)); },
+    route(r) { el.querySelector('.routecard')?.remove(); el.querySelector('.sender-head').after(routeTag(r)); },
     expect(offer) { bind(current, 'card.accepted', { n: offer.files.length }); },
     start(file) { bind(current, 'card.receiving', { name: file.name }); prog.hidden = false; bar.set(0); setText(amount, ''); },
     progress(file, bytes) {

@@ -1,5 +1,6 @@
 import { measureDownload } from './speed.js';
 import { loadIceServers } from './peer.js';
+import { DEMO, useDemoNet } from './net.js';
 import './ui/style.css';
 import { parseReceiverLink } from './id.js';
 import { detectLang, setLang, errorText, bind } from './i18n/index.js';
@@ -8,7 +9,6 @@ import { runReceiver } from './ui/receiver.js';
 import { runSender } from './ui/sender.js';
 import { h } from './ui/dom.js';
 
-const PREVIEW = import.meta.env.MODE === 'preview';
 const root = document.getElementById('app');
 
 // One page for both modes. Each mode is built the first time it is shown and then kept,
@@ -52,11 +52,11 @@ function takeLink() {
 
 async function start() {
   // TURN credentials (if this build has a VITE_ICE_URL) are fetched alongside the language.
-  await Promise.all([setLang(detectLang()), PREVIEW ? null : loadIceServers()]);
+  await Promise.all([setLang(detectLang()), DEMO ? null : loadIceServers(), DEMO ? useDemoNet() : null]);
   root.querySelector('.loading')?.remove(); // the placeholder shown until the script runs
   buildShell();
   onModeChoose((mode) => { show(mode); scrollTo({ top: 0, behavior: 'smooth' }); });
-  if (!globalThis.crypto?.subtle || (!PREVIEW && !globalThis.RTCPeerConnection)) {
+  if (!globalThis.crypto?.subtle || (!DEMO && !globalThis.RTCPeerConnection)) {
     setRole('receiver');
     root.replaceChildren(h('div', { class: 'wrap' }, bind(h('p', { class: 'warn' }), 'err.unsupported')));
     return;

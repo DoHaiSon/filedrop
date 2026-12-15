@@ -20,7 +20,6 @@ export default defineConfig(({ mode }) => {
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ');
-  const preview = mode === 'preview';
   return {
     base: env.VITE_BASE || './',
     build: {
@@ -39,16 +38,7 @@ export default defineConfig(({ mode }) => {
         this.emitFile({ type: 'asset', fileName: 'speedtest.bin', source: buf });
       },
     }, {
-      // Preview build: swap the PeerJS transport for an in-page simulation.
-      name: 'preview-peer',
-      enforce: 'pre',
-      resolveId(source, importer) {
-        if (preview && source.endsWith('/peer.js') && !importer?.includes('/preview/')) return new URL('./src/preview/peer-mock.js', import.meta.url).pathname;
-        return null;
-      },
-    }, {
       name: 'csp',
-      apply: () => !preview,
       transformIndexHtml: (html) => html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="${csp}">`),
     }],
   };

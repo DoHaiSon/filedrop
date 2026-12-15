@@ -8,7 +8,10 @@ import { decodeHeader, T_DATA } from '../framing.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function memoryPair(delayPerData = 12) {
+// Slower with ?demo so a recording shows the progress.
+const DELAY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo') ? 45 : 12;
+
+function memoryPair(delayPerData = DELAY) {
   const mk = () => ({ cb: null, closeCbs: [], closed: false, q: Promise.resolve() });
   const a = mk(), b = mk();
   const make = (self, other) => ({
@@ -22,6 +25,7 @@ function memoryPair(delayPerData = 12) {
     onMessage(cb) { self.cb = cb; },
     onClose(cb) { self.closeCbs.push(cb); },
     drained: () => Promise.resolve(),
+    route: async () => 'local',
     close() { if (self.closed) return; self.closed = other.closed = true; for (const f of other.closeCbs) f(); },
   });
   return [make(a, b), make(b, a)];
@@ -36,8 +40,16 @@ function demoFile(name, size, type) {
 
 // One set of receiver keys for the whole preview, so a receiver link copied on the
 // Receive screen can be pasted on the Send screen and verified like the real thing.
+// A fixed demo-only key, so a link copied from one demo page also verifies on another.
+const DEMO_KEY = {"kty":"EC","crv":"P-256","x":"Ss-laeLZkivOLmcqm6zZbEX7tnvB64XLGlMZVgBNTzU","y":"kfWMLj3Z-bWgEiASAbDudYk2ShgVNEwU8B-5pOMtMgY","d":"G4zAIaHht2XVNVT3iJdhW5mpWN5uD6WUsQriTx0rSBM"};
 let keys = null;
-export async function receiverKeys() { return (keys ||= await createIdentity()); }
+export async function receiverKeys() {
+  if (keys) return keys;
+  const s = crypto.subtle;
+  const keyPair = { privateKey: await s.importKey('jwk', DEMO_KEY, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']) };
+  const pub = new Uint8Array(await s.exportKey('raw', await s.importKey('jwk', { kty: 'EC', crv: 'P-256', x: DEMO_KEY.x, y: DEMO_KEY.y }, { name: 'ECDH', namedCurve: 'P-256' }, true, [])));
+  return (keys = { keyPair, pub });
+}
 
 // The simulated phone connects a few seconds after the first-visit guide is closed.
 async function afterGuide() {
@@ -55,9 +67,9 @@ export function startReceiver(sessionId, { onChannel, onStatus }) {
     await s.start();
     await sleep(1200);
     await s.sendBatch([
-      demoFile('conference-photo.jpg', 4 * 1024 * 1024, 'image/jpeg'),
-      demoFile('progress-report.pdf', 1536 * 1024, 'application/pdf'),
-      demoFile('notes.txt', 2048, 'text/plain'),
+      demoFile('holiday-video.mp4', 18 * 1024 * 1024, 'video/mp4'),
+      demoFile('beach-photo.jpg', 4 * 1024 * 1024, 'image/jpeg'),
+      demoFile('notes.pdf', 1536 * 1024, 'application/pdf'),
     ]).catch(() => {});
   });
   return { stop() {} };

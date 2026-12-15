@@ -60,27 +60,10 @@ export function relayOptions(url = import.meta.env?.VITE_RELAY_URL || DEFAULT_RE
 
 import { addEstimator } from './speed.js';
 
-// Which path WebRTC picked: 'local' (same Wi-Fi or Ethernet), 'direct' (straight across
-// the internet) or 'relay' (through a TURN server; the data stays end-to-end encrypted).
-// WebRTC tries them in that order by itself; this only reports the result.
-export async function connectionRoute(pc) {
-  if (!pc?.getStats) return null;
-  const stats = await pc.getStats();
-  const all = new Map();
-  stats.forEach((r) => all.set(r.id, r));
-  let pair = null;
-  stats.forEach((r) => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = all.get(r.selectedCandidatePairId); });
-  if (!pair) stats.forEach((r) => { if (!pair && r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; });
-  if (!pair) return null;
-  const a = all.get(pair.localCandidateId)?.candidateType;
-  const b = all.get(pair.remoteCandidateId)?.candidateType;
-  if (!a || !b) return null;
-  if (a === 'relay' || b === 'relay') return 'relay';
-  if (a === 'host' && (b === 'host' || b === 'prflx')) return 'local';
-  return 'direct';
-}
+import { connectionRoute } from './peer-route.js';
+import { track } from './diag.js';
+export { connectionRoute };
 
-// Turn a PeerJS DataConnection (serialization 'raw') into a channel for transfer.js.
 export function wrapConnection(conn) {
   const dc = conn.dataChannel;
   dc.binaryType = 'arraybuffer';
@@ -158,6 +141,7 @@ export function startReceiver(sessionId, { onChannel, onStatus, PeerClass = Peer
   });
   peer.on('error', (e) => onStatus?.('error', e));
   peer.on('connection', (conn) => {
+    track(conn.peerConnection, 'receiver');
     whenOpen(conn).then((c) => onChannel(wrapConnection(c), c.peer)).catch(() => conn.close());
   });
   return { peer, stop() { stopped = true; peer.destroy(); } };
@@ -178,6 +162,7 @@ export function connectSender(sessionId, { PeerClass = Peer, options = relayOpti
     });
     peer.on('open', () => {
       const conn = peer.connect(receiverRelayId(sessionId), { reliable: true, serialization: 'raw' });
+      track(conn.peerConnection, 'sender');
       whenOpen(conn, timeoutMs).then((c) => {
         if (settled) return;
         settled = true;
