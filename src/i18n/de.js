@@ -118,5 +118,10 @@ export default {
   "diag.local": "Dieses Gerät bot an",
   "diag.remote": "Das andere Gerät bot an",
   "diag.states": "Schritte",
+  "diag.relays": "Geprüfte Relays",
+  "diag.relays.none": "Kein eigenes; öffentliches PeerJS-Relay wird genutzt",
+  "diag.relays.ok": "funktioniert",
+  "diag.relays.fail": "keine Antwort",
+  "diag.relays.unknown": "nicht geprüft",
   "diag.path": "Genutzter Weg",
 };

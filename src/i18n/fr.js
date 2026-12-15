@@ -118,5 +118,10 @@ export default {
   "diag.local": "Cet appareil a proposé",
   "diag.remote": "L'autre appareil a proposé",
   "diag.states": "Étapes",
+  "diag.relays": "Relais vérifiés",
+  "diag.relays.none": "Aucun relais propre ; relais public de PeerJS utilisé",
+  "diag.relays.ok": "fonctionne",
+  "diag.relays.fail": "pas de réponse",
+  "diag.relays.unknown": "non vérifié",
   "diag.path": "Chemin utilisé",
 };

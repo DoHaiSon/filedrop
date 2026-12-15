@@ -118,5 +118,10 @@ export default {
   "diag.local": "Este dispositivo ofreció",
   "diag.remote": "El otro dispositivo ofreció",
   "diag.states": "Pasos",
+  "diag.relays": "Relés comprobados",
+  "diag.relays.none": "Ninguno propio; se usa el relé público de PeerJS",
+  "diag.relays.ok": "funciona",
+  "diag.relays.fail": "sin respuesta",
+  "diag.relays.unknown": "sin comprobar",
   "diag.path": "Ruta en uso",
 };

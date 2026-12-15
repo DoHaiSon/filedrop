@@ -8,39 +8,45 @@ import { codedError } from './transfer.js';
 
 const DEFAULT_RELAY = 'wss://0.peerjs.com/';
 
-// STUN finds each device's public address; TURN relays the (still end-to-end encrypted) data
-// when the two networks block a direct path, e.g. mobile data against a university Wi-Fi.
-// These are PeerJS's free public servers. VITE_ICE_SERVERS (JSON, an RTCIceServer list) adds
-// your own, for example a TURN server on port 443 over TLS, which gets through strict firewalls.
-const DEFAULT_ICE = [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-];
+// STUN finds each device's public address; TURN relays the (still end-to-end encrypted)
+// data when the two networks block a direct path, e.g. a university Wi-Fi that keeps
+// devices apart. See src/ice.js for which relays are offered and how they are checked.
+import { STUN, PEERJS_TURN, staticTurn, pickServers } from './ice.js';
 
-// Servers fetched at start from VITE_ICE_URL (see loadIceServers), placed first.
+// Servers chosen at start by loadIceServers, and whether one of our own relays answered.
 let fetched = [];
+let relayOk = false;
 
 export function iceServers(extra = import.meta.env?.VITE_ICE_SERVERS) {
   let more = [];
   try { if (extra) more = [].concat(JSON.parse(extra)); } catch { /* ignore a bad value */ }
-  return [...fetched, ...more, ...DEFAULT_ICE];
+  // PeerJS's free relay is unreliable, so it is kept only when none of ours works.
+  return [...fetched, ...more, STUN, ...(relayOk ? [] : [PEERJS_TURN])];
 }
 
-// VITE_ICE_URL: an address that returns an RTCIceServer list as JSON, such as a TURN
-// provider's credentials endpoint (Metered) or a small Cloudflare Worker. TURN providers
-// hand out short-lived passwords this way, so they can't be written into the build.
-// Asked once when the page starts; if it fails or is slow, the defaults are used.
-export async function loadIceServers(url = import.meta.env?.VITE_ICE_URL, { fetchImpl = globalThis.fetch, timeoutMs = 4000 } = {}) {
-  if (!url || typeof fetchImpl !== 'function') return fetched;
-  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = setTimeout(() => ctrl?.abort(), timeoutMs);
-  try {
-    const res = await fetchImpl(url, { cache: 'no-store', signal: ctrl?.signal, credentials: 'omit' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const body = await res.json();
-    const list = [].concat(Array.isArray(body) ? body : body?.iceServers || []);
-    fetched = list.filter((s) => s && (typeof s.urls === 'string' || Array.isArray(s.urls)));
-  } catch { fetched = []; } finally { clearTimeout(timer); }
+// VITE_ICE_URL: an address that returns an RTCIceServer list as JSON, such as the
+// Cloudflare Worker in cloudflare/. VITE_TURN_HOST/USERNAME/PASSWORD: a TURN server with
+// fixed credentials (ExpressTURN and the like). Each relay is checked from this browser
+// and only the ones that answer are used.
+export async function loadIceServers(url = import.meta.env?.VITE_ICE_URL, { fetchImpl = globalThis.fetch, timeoutMs = 4000, env = import.meta.env || {}, probe } = {}) {
+  const providers = [];
+  if (url && typeof fetchImpl === 'function') {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => ctrl?.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(url, { cache: 'no-store', signal: ctrl?.signal, credentials: 'omit' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const body = await res.json();
+      const list = [].concat(Array.isArray(body) ? body : body?.iceServers || [])
+        .filter((s) => s && (typeof s.urls === 'string' || Array.isArray(s.urls)));
+      providers.push({ name: 'Cloudflare', servers: list });
+    } catch { /* this provider is out for now */ } finally { clearTimeout(timer); }
+  }
+  const fixed = staticTurn(env);
+  if (fixed.length) providers.push({ name: new URL('http://' + fixed[0].urls[0].replace(/^turns?:/, '').replace(/\?.*$/, '')).hostname, servers: fixed });
+  const picked = await pickServers(providers, probe ? { probe } : undefined);
+  fetched = picked.servers;
+  relayOk = picked.relayOk;
   return fetched;
 }
 

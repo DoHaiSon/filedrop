@@ -118,5 +118,10 @@ export default {
   "diag.local": "이 기기가 제시한 경로",
   "diag.remote": "상대 기기가 제시한 경로",
   "diag.states": "단계",
+  "diag.relays": "확인한 릴레이",
+  "diag.relays.none": "자체 릴레이 없음, PeerJS 공개 릴레이 사용",
+  "diag.relays.ok": "작동",
+  "diag.relays.fail": "응답 없음",
+  "diag.relays.unknown": "확인 안 됨",
   "diag.path": "사용 중인 경로",
 };

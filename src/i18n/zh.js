@@ -118,5 +118,10 @@ export default {
   "diag.local": "本设备提供",
   "diag.remote": "对方设备提供",
   "diag.states": "步骤",
+  "diag.relays": "已检查的中继",
+  "diag.relays.none": "未配置自有中继，使用 PeerJS 公共中继",
+  "diag.relays.ok": "可用",
+  "diag.relays.fail": "无响应",
+  "diag.relays.unknown": "未检查",
   "diag.path": "当前路径",
 };

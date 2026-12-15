@@ -1,3 +1,4 @@
+import { relayReport } from './ice.js';
 // Connection details, for working out why two devices can't connect. Records what
 // WebRTC does for the last few connections on this page: the ICE servers in use, the
 // kinds of address each side offered, the ICE states and the path finally used.
@@ -63,7 +64,8 @@ export function track(pc, role) {
 export function summary(list = attempts) {
   const fmt = (o) => KINDS.map((k) => `${k} ${o[k]}`).join(', ');
   const ua = globalThis.navigator?.userAgent || '';
-  return [`File Drop connection details (${new Date().toISOString()})`, ua, ...list.map((a, i) => [
+  const relays = relayReport().map((r) => `${r.name} ${r.ok ? `ok ${r.ms} ms` : r.ok === false ? 'no answer' : 'not checked'}`).join(', ') || 'public PeerJS only';
+  return [`File Drop connection details (${new Date().toISOString()})`, ua, `relays: ${relays}`, ...list.map((a, i) => [
     `#${i + 1} ${a.role}`,
     `  servers: STUN ${a.servers.stun}, TURN ${a.servers.turn}, TURNS ${a.servers.turns}`,
     `  this device offered: ${fmt(a.local)}`,

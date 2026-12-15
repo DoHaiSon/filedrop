@@ -118,5 +118,10 @@ export default {
   "diag.local": "このデバイスの候補",
   "diag.remote": "相手デバイスの候補",
   "diag.states": "手順",
+  "diag.relays": "確認したリレー",
+  "diag.relays.none": "独自のリレーなし（PeerJS の公開リレーを使用）",
+  "diag.relays.ok": "動作中",
+  "diag.relays.fail": "応答なし",
+  "diag.relays.unknown": "未確認",
   "diag.path": "使用中の経路",
 };

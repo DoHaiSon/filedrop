@@ -184,5 +184,10 @@ export default {
   "diag.local": "Thiết bị này đưa ra",
   "diag.remote": "Thiết bị kia đưa ra",
   "diag.states": "Các bước",
+  "diag.relays": "Máy chủ chuyển tiếp",
+  "diag.relays.none": "Chưa cài riêng; đang dùng máy chủ công cộng của PeerJS",
+  "diag.relays.ok": "hoạt động",
+  "diag.relays.fail": "không trả lời",
+  "diag.relays.unknown": "chưa kiểm tra",
   "diag.path": "Đường đang dùng",
 };

@@ -184,5 +184,10 @@ export default {
   "diag.local": "This device offered",
   "diag.remote": "Other device offered",
   "diag.states": "Steps",
+  "diag.relays": "Relays checked",
+  "diag.relays.none": "None of our own; using the public PeerJS relay",
+  "diag.relays.ok": "works",
+  "diag.relays.fail": "no answer",
+  "diag.relays.unknown": "not checked",
   "diag.path": "Path in use",
 };

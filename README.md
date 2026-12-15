@@ -71,27 +71,7 @@ WebRTC needs a signalling relay so the two browsers can find each other. File Dr
 
 ## Connecting across networks
 
-WebRTC picks the best path by itself: the local network first when both devices are on the same Wi-Fi or Ethernet, then a direct path across the internet, then a TURN relay. Once connected, both screens show which one it used: **Same network**, **Direct** or **Through a relay**. Note that some Wi-Fi networks (guest, hotel, many university and office networks) keep devices from talking to each other, so even two devices on the same Wi-Fi may need the relay.
-
-The devices first try a direct WebRTC connection, using Google's and PeerJS's public STUN servers to find each other. When the two networks block that (for example mobile data on one device and a strict university or office Wi-Fi on the other), WebRTC falls back to PeerJS's free public TURN servers, which relay the data (still end-to-end encrypted) over UDP port 3478. Some networks block that too. For those, set a repository variable `ICE_SERVERS` to a JSON list of your own servers, for example a TURN server on port 443 over TLS:
-
-```json
-[{"urls": "turns:turn.example.com:443?transport=tcp", "username": "user", "credential": "secret"}]
-```
-
-Most TURN providers hand out short-lived passwords from an address instead. Set a repository variable `ICE_URL` to that address (it must return the JSON list, or an object with `iceServers`). The page fetches it when it opens, and the build adds its host to the Content Security Policy. For example, Metered's free plan gives an address like `https://<your-app>.metered.live/api/v1/turn/credentials?apiKey=<key>`. That key is visible to anyone who opens the site, so anyone could use your TURN quota.
-
-### Free TURN with Cloudflare
-
-Cloudflare's TURN service has a free allowance (1,000 GB at the time of writing; check its pricing page) and works on port 443, which gets through most firewalls. Its passwords last at most two days and are made with a secret token, so a tiny Worker hands them out. The code is in [`cloudflare/turn-worker.js`](cloudflare/turn-worker.js).
-
-1. In the Cloudflare dashboard, open **Realtime → TURN Server** and create a TURN key. Copy the **Key ID** and the **API token** (the token is shown only once).
-2. Open **Workers & Pages → Create → Worker**, name it `filedrop-turn`, deploy the starter, then **Edit code**, paste `cloudflare/turn-worker.js` and **Deploy**.
-3. In the Worker's **Settings → Variables and Secrets**, add `TURN_KEY_ID` (text) and `TURN_KEY_API_TOKEN` (secret). If the site isn't on `https://dohaison.github.io`, add `ALLOWED_ORIGINS` with its origin.
-4. Copy the Worker's address (like `https://filedrop-turn.<you>.workers.dev`). In this repository, open **Settings → Secrets and variables → Actions → Variables** and add `ICE_URL` with that address.
-5. Run the **Deploy to GitHub Pages** workflow again (Actions tab → Run workflow), or push any commit.
-
-The Worker only answers pages from `ALLOWED_ORIGINS`, so other websites can't use your allowance through their visitors.
+WebRTC tries the same network first, then a direct path over the internet, then a relay (TURN). Both screens show which one it used. Many university and office Wi-Fi networks need the relay. To set up your own (Cloudflare or ExpressTURN) and test it from your browser, see [docs/relays.md](docs/relays.md).
 
 ## Speed meter
 
