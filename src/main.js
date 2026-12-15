@@ -1,4 +1,3 @@
-import { measureDownload } from './speed.js';
 import { loadIceServers } from './peer.js';
 import { DEMO, useDemoNet } from './net.js';
 import './ui/style.css';
@@ -66,8 +65,6 @@ async function start() {
   // A link pasted into the address bar while the page is open.
   window.addEventListener('hashchange', () => { const m = takeLink(); if (m) show(m); });
   show(takeLink() || 'receiver');
-  // One short download test once the page has settled (see src/speed.js).
-  setTimeout(() => measureDownload(), 1500);
 }
 
 start();

@@ -3,8 +3,6 @@
 import './ui/style.css';
 import { detectLang, setLang } from './i18n/index.js';
 import { buildShell } from './ui/site.js';
-import { measureDownload } from './speed.js';
 
 setLang(detectLang());
 buildShell(document.documentElement.dataset.page || 'how');
-measureDownload();

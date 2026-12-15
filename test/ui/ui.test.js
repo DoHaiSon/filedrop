@@ -178,12 +178,17 @@ describe('first-visit guide', () => {
 });
 
 describe('header speed meter', () => {
-  it('shows download and upload readings', () => {
+  it('shows only while file bytes are moving', async () => {
+    const { countBytes } = await import('../../src/speed.js');
     const box = document.querySelector('#site-header .speed');
-    expect(box).not.toBeNull();
     expect(box.querySelectorAll('.sp').length).toBe(2);
-    expect(box.querySelector('.sp-down').title).toMatch(/^Download speed: /);
-  });
+    countBytes('down', 200_000);
+    await new Promise((r) => setTimeout(r, 1100));
+    expect(box.hidden).toBe(false);
+    expect(box.querySelector('.sp-down .sp-val').textContent).toMatch(/b\/s$/);
+    await new Promise((r) => setTimeout(r, 4600));
+    expect(box.hidden).toBe(true);
+  }, 12000);
 });
 
 describe('footer', () => {

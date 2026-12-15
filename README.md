@@ -75,7 +75,7 @@ WebRTC tries the same network first, then a direct path over the internet, then 
 
 ## Speed meter
 
-The header shows download and upload speed. During a transfer both are the real traffic of that transfer. Otherwise download comes from a 2.5-second test against `speedtest.bin`, an 8 MB file of random bytes made at build time and served next to the page, and upload is WebRTC's own estimate once the two devices are connected. A static site has nowhere to upload to, so upload shows "—" until then. Tap the meter to test download again.
+While files are moving, the header shows the upload and download speed of that transfer. The page sends nothing extra to measure the network, and the meter hides when the transfer ends.
 
 ## Storage
 

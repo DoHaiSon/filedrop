@@ -1,7 +1,9 @@
 // Where received files go.
-// 1. File System Access: the user picks a folder once per session, files stream to disk.
-// 2. Otherwise: chunks are kept in memory and offered as a download when complete.
-//    (Safari, Firefox and phones; large files need enough RAM.)
+// 1. By default: chunks are kept in memory and saved as a normal download when complete,
+//    so they land in the Downloads folder. Works in every browser; huge files need RAM.
+// 2. Optional, Chrome and Edge on computers: the user picks a folder with the button on the
+//    receive page and files stream straight to disk. (Chrome refuses Desktop, Downloads and
+//    other system folders themselves, so this is never forced on anyone.)
 let dirHandle = null;
 
 export function canUseFolder() {
@@ -17,7 +19,7 @@ export function isSafari() {
   return /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg|Android/.test(ua);
 }
 
-// Must run inside a click handler (user gesture). Returns true when a folder is ready.
+// Runs from the folder button's click. Returns true when a folder is ready.
 export async function ensureFolder() {
   if (dirHandle) return true;
   if (!canUseFolder()) return false;

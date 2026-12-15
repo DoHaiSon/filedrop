@@ -76,7 +76,6 @@ export function relayOptions(url = import.meta.env?.VITE_RELAY_URL || DEFAULT_RE
   };
 }
 
-import { addEstimator } from './speed.js';
 
 import { connectionRoute } from './peer-route.js';
 import { track } from './diag.js';
@@ -93,15 +92,6 @@ export function wrapConnection(conn) {
     closed = true;
     for (const f of closeCbs) f();
   };
-  // WebRTC's own estimate of the bandwidth out of this device, for the header meter.
-  const dropEstimator = addEstimator(async () => {
-    const pcx = conn.peerConnection;
-    if (!pcx?.getStats) return null;
-    let up = null;
-    (await pcx.getStats()).forEach((r) => { if (r.type === 'candidate-pair' && r.nominated && r.availableOutgoingBitrate) up = r.availableOutgoingBitrate; });
-    return up ? { up } : null;
-  });
-  closeCbs.push(dropEstimator);
   dc.addEventListener('close', fireClose);
   conn.on('close', fireClose);
   conn.on('error', fireClose);

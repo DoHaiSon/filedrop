@@ -28,16 +28,6 @@ export default defineConfig(({ mode }) => {
       rollupOptions: { input: ['index.html', 'how.html', 'security.html', 'faq.html', 'turn-test.html'].map((f) => new URL('./' + f, import.meta.url).pathname) },
     },
     plugins: [{
-      // speedtest.bin: 8 MB of random bytes for the header's download test (random so
-      // nothing on the way can compress it). Made at build time, not kept in the repo.
-      name: 'speedtest-file',
-      generateBundle() {
-        const size = 8 * 1024 * 1024;
-        const buf = new Uint8Array(size);
-        for (let i = 0; i < size; i += 65536) globalThis.crypto.getRandomValues(buf.subarray(i, i + 65536));
-        this.emitFile({ type: 'asset', fileName: 'speedtest.bin', source: buf });
-      },
-    }, {
       name: 'csp',
       transformIndexHtml: (html) => html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="${csp}">`),
     }],

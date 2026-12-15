@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { countBytes, snapshot, formatBps, onSpeed, measureDownload, _reset } from '../../src/speed.js';
+import { countBytes, snapshot, formatBps, onSpeed, _reset } from '../../src/speed.js';
 
 describe('speed meter', () => {
   beforeEach(() => _reset());
@@ -11,34 +11,26 @@ describe('speed meter', () => {
     expect(formatBps(250e6)).toBe('250 Mb/s');
   });
 
-  it('shows live rates from counted traffic, then falls back', () => {
+  it('is idle until file bytes move', () => {
+    expect(snapshot()).toEqual({ active: false, up: { bps: null, src: 'none' }, down: { bps: null, src: 'none' } });
+  });
+
+  it('shows live rates during a transfer, then goes idle', () => {
     vi.useFakeTimers();
     const seen = [];
     onSpeed((s) => seen.push(s));
     countBytes('up', 1_000_000);
     vi.advanceTimersByTime(1000);
     const s = snapshot();
+    expect(s.active).toBe(true);
     expect(s.up.src).toBe('live');
     expect(s.up.bps).toBeGreaterThan(0);
-    expect(s.down.src).not.toBe('live');
+    expect(s.down.src).toBe('none');
     vi.advanceTimersByTime(5000);
-    expect(snapshot().up.src).not.toBe('live');
-    expect(seen.length).toBeGreaterThan(3);
+    expect(snapshot().active).toBe(false);
+    const n = seen.length;
+    vi.advanceTimersByTime(5000);
+    expect(seen.length).toBe(n); // no ticking while idle
     vi.useRealTimers();
-  });
-
-  it('measures download with a timed test file', async () => {
-    let n = 0;
-    const chunk = new Uint8Array(256 * 1024);
-    const body = { getReader: () => ({ read: async () => { await new Promise((r) => setTimeout(r, 20)); return n++ < 6 ? { done: false, value: chunk } : { done: true }; } }) };
-    const fetchImpl = async (url, opts) => { expect(url).toMatch(/speedtest\.bin\?t=/); expect(opts.cache).toBe('no-store'); return { ok: true, body }; };
-    const bps = await measureDownload(true, { fetchImpl });
-    expect(bps).toBeGreaterThan(1e6);
-    expect(snapshot().down.src).toBe('test');
-  });
-
-  it('keeps no figure when the test fails', async () => {
-    await measureDownload(true, { fetchImpl: async () => ({ ok: false, status: 404 }) });
-    expect(snapshot().down).toEqual({ bps: null, src: 'none' });
   });
 });

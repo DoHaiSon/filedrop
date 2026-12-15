@@ -90,8 +90,6 @@ export async function runReceiver(root) {
       dialogOpen = false;
       if (session.closed) { showNext(); return; }
       if (accept) {
-        await ensureFolder(); // inside the click: may open the folder picker once per session
-        renderSave();
         card.expect(offer);
         await session.accept(offer.batch, openSink);
       } else {

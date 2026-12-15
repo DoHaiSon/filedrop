@@ -3,7 +3,7 @@ import { LANGUAGES, currentLang, setLang, onLangChange, t, bind } from '../i18n/
 import { currentTheme, toggleTheme, onThemeChange } from '../theme.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
-import { onSpeed, formatBps, measureDownload } from '../speed.js';
+import { onSpeed, formatBps } from '../speed.js';
 
 let role = 'receiver';
 const AUTHOR_NAME = 'Do Hai Son';
@@ -31,7 +31,6 @@ function langSelect(id) {
   return h('label', { class: 'langwrap' }, icon('globe', 18), sel, chev);
 }
 
-// Upload and download speed in the header; see src/speed.js for what is measured.
 // Light/dark toggle: shows the sun in dark mode (tap for light) and the moon in light mode.
 function themeToggle() {
   const btn = h('button', { class: 'theme-toggle', type: 'button' });
@@ -46,6 +45,8 @@ function themeToggle() {
   return btn;
 }
 
+// Upload and download speed of the transfer under way. It sits in the header only while
+// files are moving and slides away a few seconds after they stop (see src/speed.js).
 function speedMeter() {
   const row = (dir) => {
     const val = h('span', { class: 'sp-val', text: '—' });
@@ -53,14 +54,27 @@ function speedMeter() {
     return { el, val };
   };
   const down = row('down'), up = row('up');
-  const box = h('button', { class: 'speed', type: 'button', tattr: { 'aria-label': 'speed.label', title: 'speed.tap' }, onclick: () => measureDownload(true) }, down.el, up.el);
+  const box = h('span', { class: 'speed', role: 'status', tattr: { 'aria-label': 'speed.label', title: 'speed.live' } },
+    h('span', { class: 'sp-dot', 'aria-hidden': 'true' }), h('span', { class: 'sp-rows' }, down.el, up.el));
+  box.hidden = true;
   const show = (r, part, dirKey) => {
-    r.val.textContent = part.src === 'measuring' ? '…' : formatBps(part.bps) ?? '—';
+    r.val.textContent = formatBps(part.bps) ?? '—';
     r.el.dataset.src = part.src;
-    r.el.title = t(dirKey) + ': ' + t({ live: 'speed.live', test: 'speed.test', est: 'speed.est', measuring: 'speed.measuring' }[part.src] || 'speed.none');
+    r.el.title = t(dirKey);
   };
-  let lastS = null;
-  const render = (s) => { lastS = s; show(down, s.down, 'speed.down'); show(up, s.up, 'speed.up'); };
+  let lastS = null, hideTimer = null;
+  const render = (s) => {
+    lastS = s;
+    show(down, s.down, 'speed.down');
+    show(up, s.up, 'speed.up');
+    if (s.active) {
+      clearTimeout(hideTimer); hideTimer = null;
+      if (box.hidden) { box.hidden = false; box.classList.remove('leaving'); }
+    } else if (!box.hidden && !hideTimer) {
+      box.classList.add('leaving');
+      hideTimer = setTimeout(() => { box.hidden = true; box.classList.remove('leaving'); hideTimer = null; }, 250);
+    }
+  };
   onSpeed(render);
   onLangChange(() => lastS && render(lastS));
   return box;
