@@ -34,7 +34,7 @@ export function codedError(code, message, params) {
   return e;
 }
 
-import { countBytes } from './speed.js';
+import { countBytes, beginTransfer } from './speed.js';
 
 const now = () => Date.now();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -213,6 +213,7 @@ export class SenderSession extends Session {
     if (!this.keys) throw new Error('not ready');
     if (this.sending) throw codedError('busy', 'Already sending');
     this.sending = true;
+    let endMeter = null;
     try {
       const cs = chunkSizeFor(this.ch.maxMessageSize);
       const batch = this.nextBatch++;
@@ -226,6 +227,7 @@ export class SenderSession extends Session {
       if (this.closed) throw codedError('closed', 'Connection closed');
       if (!ok) { this.emit('rejected', { batch }); return { accepted: false, files: list }; }
       this.emit('accepted', { batch });
+      if (this._meter) endMeter = beginTransfer();
       let base = 0;
       for (let k = 0; k < files.length; k++) {
         await this._sendFile(files[k], list[k], base, total);
@@ -236,6 +238,7 @@ export class SenderSession extends Session {
       return { accepted: true, files: list };
     } finally {
       this.sending = false;
+      endMeter?.();
     }
   }
 
@@ -344,6 +347,7 @@ export class ReceiverSession extends Session {
         meta, n: chunkCount(meta.size, meta.cs), expected: 0, written: 0, pending: new Map(),
         hasher: Sha256.create(), sinkP: null, sink: null, chain: Promise.resolve(), nacked: new Map(),
         expectedSha: null, finished: false, openSink, started: false,
+        endMeter: this._meter ? beginTransfer() : null,
       });
     }
     await this.sendCtrl({ t: 'accept', batch });
@@ -439,12 +443,14 @@ export class ReceiverSession extends Session {
       reason = 'save: ' + (e?.message || e);
     }
     this.files.delete(st.meta.i);
+    st.endMeter?.();
     this.emit('fileDone', { file: st.meta, ok, reason, result });
     await this.sendCtrl({ t: 'done', i: st.meta.i, ok, reason });
   }
 
   onClosed() {
     for (const st of this.files.values()) {
+      st.endMeter?.();
       if (!st.finished && st.started) {
         st.sinkP?.then((s) => s.abort?.()).catch(() => {});
         this.emit('fileDone', { file: st.meta, ok: false, reason: 'closed' });

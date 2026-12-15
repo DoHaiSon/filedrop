@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { countBytes, snapshot, formatBps, onSpeed, _reset } from '../../src/speed.js';
+import { countBytes, snapshot, formatBps, onSpeed, beginTransfer, _reset } from '../../src/speed.js';
 
 describe('speed meter', () => {
   beforeEach(() => _reset());
@@ -9,6 +9,20 @@ describe('speed meter', () => {
     expect(formatBps(500e3)).toBe('500 kb/s');
     expect(formatBps(12.34e6)).toBe('12.3 Mb/s');
     expect(formatBps(250e6)).toBe('250 Mb/s');
+  });
+
+  it('stays active for a whole transfer, even through gaps in the data', () => {
+    vi.useFakeTimers();
+    try {
+      const end = beginTransfer();
+      countBytes('down', 1000);
+      vi.advanceTimersByTime(20000); // a slow relay: nothing arrives for 20 s
+      expect(snapshot().active).toBe(true);
+      end();
+      end(); // calling twice is harmless
+      vi.advanceTimersByTime(4000);
+      expect(snapshot().active).toBe(false);
+    } finally { vi.useRealTimers(); }
   });
 
   it('is idle until file bytes move', () => {

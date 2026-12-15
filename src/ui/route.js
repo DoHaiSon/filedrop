@@ -17,3 +17,17 @@ export function routeTag(r) {
         ...STEPS.map((s) => h('li', { class: s === r ? 'on' : STEPS.indexOf(s) < STEPS.indexOf(r) ? 'past' : '' },
           h('span', { class: 'route-dot' }), h('span', { t: `route.${s}.short` }))))));
 }
+
+// The same information as one compact line, for the receiver's list of devices:
+// icon, path name and a three-step track. The longer explanation sits in the tooltip.
+export function routePill(r) {
+  const at = STEPS.indexOf(r);
+  return h('div', { class: 'routepill route-' + r, role: 'status', tattr: { title: `route.${r}.d` } },
+    h('span', { class: 'route-icon', 'aria-hidden': 'true' }, h('span', { class: 'route-ring' }), icon(ICONS[r], 15)),
+    h('span', { class: 'rp-text' },
+      h('span', { class: 'route-kicker', t: 'route.title' }),
+      h('strong', { class: 'route-name', t: `route.${r}` })),
+    h('span', { class: 'rp-track', 'aria-hidden': 'true' },
+      ...STEPS.map((s, i) => h('span', { class: 'rp-seg' + (i === at ? ' on' : i < at ? ' past' : ''), tattr: { title: `route.${s}.short` } }))),
+  );
+}

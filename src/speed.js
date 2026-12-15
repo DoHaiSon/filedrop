@@ -1,6 +1,7 @@
 // Transfer speed shown in the header while files are moving.
 // Only the real bytes of a transfer are counted: the page sends and downloads nothing
-// extra to measure the network. When no file has moved for a few seconds the meter hides.
+// extra to measure the network. The meter stays up for as long as a transfer is under way,
+// even when a slow relay delivers data in bursts, and hides once the last file is done.
 const listeners = new Set();
 const bytes = { up: 0, down: 0 };
 const last = { up: 0, down: 0 };
@@ -8,6 +9,20 @@ const live = { up: 0, down: 0 };      // bits per second, smoothed
 const lastSeen = { up: 0, down: 0 };  // time the last bytes moved
 const IDLE_MS = 3000;
 let timer = null;
+let busy = 0; // transfers under way on this page
+
+// Call when a transfer starts. Returns a function to call (once) when it ends.
+export function beginTransfer() {
+  busy++;
+  start();
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    busy = Math.max(0, busy - 1);
+    if (!busy) emit();
+  };
+}
 
 export function countBytes(dir, n) {
   bytes[dir] += n;
@@ -24,8 +39,8 @@ export function onSpeed(cb) {
 export function snapshot() {
   const now = Date.now();
   const on = (d) => now - lastSeen[d] < IDLE_MS;
-  const pick = (d) => (on(d) ? { bps: live[d], src: 'live' } : { bps: null, src: 'none' });
-  return { active: on('up') || on('down'), up: pick('up'), down: pick('down') };
+  const pick = (d) => (on(d) || busy > 0 ? { bps: live[d], src: 'live' } : { bps: null, src: 'none' });
+  return { active: busy > 0 || on('up') || on('down'), up: pick('up'), down: pick('down') };
 }
 
 function emit() {
@@ -60,5 +75,5 @@ export function formatBps(bps) {
 }
 
 // For tests.
-export function _reset() { clearInterval(timer); timer = null; for (const d of ['up', 'down']) { bytes[d] = last[d] = live[d] = lastSeen[d] = 0; } listeners.clear(); }
+export function _reset() { clearInterval(timer); timer = null; for (const d of ['up', 'down']) { bytes[d] = last[d] = live[d] = lastSeen[d] = 0; } busy = 0; listeners.clear(); }
 export function _step() { step(); }

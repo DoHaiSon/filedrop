@@ -477,3 +477,37 @@ dialog.confirm::backdrop { background: rgba(8, 10, 16, .4); -webkit-backdrop-fil
   .stack { gap: 14px; }
   .card { padding: 18px; border-radius: 20px; }
 }
+
+/* Device card on the receiver: compact, so a connection never stretches the layout */
+.sender { gap: 10px; padding: 14px; min-width: 0; }
+.sender-head { flex-wrap: nowrap; min-width: 0; }
+.sender-head h3 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.codebadge { flex: none; gap: 6px; padding: 4px 10px; color: var(--accent); }
+.codebadge .code { font-size: .86rem; }
+.routepill { --rc: var(--recv); --rc-soft: var(--recv-soft); display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 999px; background: var(--rc-soft); animation: route-in .45s ease both; min-width: 0; }
+.routepill.route-local { --rc: var(--ok); --rc-soft: var(--ok-soft); }
+.routepill.route-relay { --rc: var(--busy); --rc-soft: color-mix(in srgb, var(--busy) 14%, transparent); }
+.routepill .route-icon { width: 30px; height: 30px; background: var(--surface-strong); }
+.rp-text { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+.rp-text .route-kicker { font-size: .64rem; }
+.rp-text .route-name { font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-track { display: flex; gap: 4px; flex: none; }
+.rp-seg { width: 18px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--rc) 18%, transparent); }
+.rp-seg.past { background: color-mix(in srgb, var(--rc) 40%, transparent); }
+.rp-seg.on { width: 28px; background: var(--rc); }
+.sender .files { max-height: 176px; overflow-y: auto; }
+.senders { max-height: 520px; overflow-y: auto; overscroll-behavior: contain; }
+.sender .prog { min-width: 0; }
+.sender .current { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .88rem; }
+dialog.confirm { background: color-mix(in srgb, var(--bg) 82%, #fff 18%); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="dark"] dialog.confirm { background: #16181d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) dialog.confirm { background: #16181d; } }
+@media (max-width: 640px) {
+  .sender { padding: 12px; }
+  .routepill { padding: 6px 10px 6px 6px; gap: 8px; }
+  .rp-seg { width: 12px; } .rp-seg.on { width: 20px; }
+  .codebadge { padding: 3px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .routepill { animation: none; } }
+/* Line the main blocks up with the floating header */
+.workspace, #site-footer > .foot { max-width: 1120px; }

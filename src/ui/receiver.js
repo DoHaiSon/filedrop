@@ -3,7 +3,7 @@ import { newSessionId, buildReceiverLink } from '../id.js';
 import { keyHash } from '../crypto.js';
 import { ReceiverSession } from '../transfer.js';
 import { net } from '../net.js';
-import { routeTag } from './route.js';
+import { routePill } from './route.js';
 import { diagPanel } from './diag.js';
 import { canUseFolder, ensureFolder, folderName, openSink, triggerDownload, isSafari } from '../storage.js';
 import { deviceName, formatBytes, formatCode } from '../device.js';
@@ -148,7 +148,7 @@ function fileRow(name, size, cls = '') {
 
 function senderCard() {
   const title = h('h3', { t: 'card.connecting' });
-  const code = h('span', { class: 'badge', hidden: true });
+  const code = h('span', { class: 'badge codebadge', hidden: true });
   const current = h('p', { class: 'current' });
   const bar = progressBar();
   const amount = h('span', { class: 'amount' });
@@ -158,14 +158,16 @@ function senderCard() {
   const el = h('article', { class: 'sender' },
     h('div', { class: 'sender-head' }, h('span', { class: 'avatar' }, icon('devices', 18)), title, code),
     current, prog, files, notes);
+  const route = h('div', { class: 'sender-route' });
   return {
     el,
     ready(name, c) {
       if (name) setText(title, name); else bind(title, 'card.unknown');
       code.hidden = false;
-      code.replaceChildren(h('span', { t: 'card.code' }), ' ', h('strong', { class: 'code', text: formatCode(c) }));
+      code.replaceChildren(icon('shield', 14), h('span', { class: 'visually-hidden', t: 'card.code' }), h('strong', { class: 'code', text: formatCode(c) }));
+      bind(code, 'card.code', {}, 'title');
     },
-    route(r) { el.querySelector('.routecard')?.remove(); el.querySelector('.sender-head').after(routeTag(r)); },
+    route(r) { route.replaceChildren(routePill(r)); if (!route.isConnected) el.querySelector('.sender-head').after(route); },
     expect(offer) { bind(current, 'card.accepted', { n: offer.files.length }); },
     start(file) { bind(current, 'card.receiving', { name: file.name }); prog.hidden = false; bar.set(0); setText(amount, ''); },
     progress(file, bytes) {
