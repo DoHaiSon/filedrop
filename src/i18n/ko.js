@@ -111,6 +111,7 @@ export default {
   "diag.relays.ok": "작동",
   "diag.relays.fail": "응답 없음",
   "diag.relays.unknown": "확인 안 됨",
+  "diag.pairs": "시도한 경로",
   "diag.path": "사용 중인 경로",
   'nav.about': '소개',
   'about.title': 'File Drop 소개',

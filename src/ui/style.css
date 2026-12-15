@@ -386,6 +386,10 @@ dialog .files { overflow-y: auto; max-height: 34vh; border: 1px solid var(--bord
 .diag-row { display: grid; grid-template-columns: 160px 1fr; gap: 12px; font-size: .9rem; align-items: center; }
 .diag-row code { font-size: .8rem; word-break: break-word; }
 .diag-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.diag-pairs { display: grid; gap: 4px; }
+.diag-pairs .pair { color: var(--subtle); }
+.diag-pairs .pair.on { color: var(--accent); font-weight: 600; }
+.diag-pairs .pair.bad { color: var(--danger, #d33); }
 .dchip { display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 500; background: var(--surface-2); color: var(--subtle); border: 1px solid var(--border); }
 .dchip b { font-weight: 700; }
 .dchip.on { background: var(--ok-soft); color: var(--ok); }

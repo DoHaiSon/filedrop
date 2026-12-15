@@ -111,6 +111,7 @@ export default {
   "diag.relays.ok": "funktioniert",
   "diag.relays.fail": "keine Antwort",
   "diag.relays.unknown": "nicht geprüft",
+  "diag.pairs": "Getestete Wege",
   "diag.path": "Genutzter Weg",
   'nav.about': 'Über',
   'about.title': 'Über File Drop',
