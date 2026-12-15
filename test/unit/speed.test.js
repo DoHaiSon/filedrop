@@ -29,18 +29,30 @@ describe('speed meter', () => {
     expect(snapshot()).toEqual({ active: false, dir: null, up: { bps: null, src: 'none' }, down: { bps: null, src: 'none' } });
   });
 
+  it('ignores handshakes and keep-alive pings outside a transfer', () => {
+    vi.useFakeTimers();
+    countBytes('up', 500);
+    countBytes('down', 500);
+    vi.advanceTimersByTime(1000);
+    expect(snapshot().active).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('shows live rates during a transfer, then goes idle', () => {
     vi.useFakeTimers();
     const seen = [];
     onSpeed((s) => seen.push(s));
+    const end = beginTransfer('up');
     countBytes('up', 1_000_000);
     vi.advanceTimersByTime(1000);
     const s = snapshot();
     expect(s.active).toBe(true);
     expect(s.up.src).toBe('live');
     expect(s.up.bps).toBeGreaterThan(0);
-    expect(s.down.src).toBe('none');
     vi.advanceTimersByTime(5000);
+    expect(snapshot().active).toBe(true); // a slow relay pausing keeps the meter up
+    end();
+    vi.advanceTimersByTime(1000);
     expect(snapshot().active).toBe(false);
     const n = seen.length;
     vi.advanceTimersByTime(5000);

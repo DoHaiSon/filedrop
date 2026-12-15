@@ -32,7 +32,9 @@ export function beginTransfer(dir = 'down') {
 export function countBytes(dir, n) {
   bytes[dir] += n;
   lastSeen[dir] = Date.now();
-  start();
+  // Handshakes and keep-alive pings also pass through here. They are counted,
+  // but only a file transfer shows the meter.
+  if (busy > 0) start();
 }
 
 export function onSpeed(cb) {
@@ -42,12 +44,10 @@ export function onSpeed(cb) {
 }
 
 export function snapshot() {
-  const now = Date.now();
-  const on = (d) => now - lastSeen[d] < IDLE_MS;
-  const pick = (d) => (on(d) || busy > 0 ? { bps: live[d], src: 'live' } : { bps: null, src: 'none' });
+  const pick = (d) => (busy > 0 ? { bps: live[d], src: 'live' } : { bps: null, src: 'none' });
   // Which way files are moving, for the background animation.
   const dir = busyDir.up && busyDir.down ? 'both' : busyDir.up ? 'up' : busyDir.down ? 'down' : null;
-  return { active: busy > 0 || on('up') || on('down'), dir, up: pick('up'), down: pick('down') };
+  return { active: busy > 0, dir, up: pick('up'), down: pick('down') };
 }
 
 function emit() {
