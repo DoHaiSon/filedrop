@@ -188,7 +188,7 @@ input.link:focus, select.link:focus { outline: 2px solid var(--accent); outline-
 .files .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files .size { color: var(--muted); font-size: .85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .files .more { color: var(--muted); }
-.files .dl { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: .85rem; text-decoration: none; }
+.files .dl { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-weight: 600; font-size: .85rem; text-decoration: none; color: var(--accent, #0b63e5); background: none; border: 0; padding: 4px 0; cursor: pointer; }
 .files .dl .icon { color: inherit; }
 
 /* Verification code */

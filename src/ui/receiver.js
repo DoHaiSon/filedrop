@@ -5,7 +5,7 @@ import { ReceiverSession } from '../transfer.js';
 import { net } from '../net.js';
 import { routePill } from './route.js';
 import { diagPanel } from './diag.js';
-import { canStreamToDisk, openSink, triggerDownload, cleanLeftovers } from '../storage.js';
+import { canStreamToDisk, openSink, triggerDownload, saveReceived, isIOS, cleanLeftovers } from '../storage.js';
 import { deviceName, formatBytes, formatCode } from '../device.js';
 import { bind, errorText, setText } from '../i18n/index.js';
 import { h, progressBar, copyText } from './dom.js';
@@ -189,9 +189,11 @@ function senderCard() {
       setText(current, '');
       let li;
       if (ok && result?.kind === 'memory') {
-        li = h('li', { class: 'ok' }, icon('check', 16), h('span', { class: 'name', text: result.name }),
-          h('a', { class: 'dl', href: result.url, download: result.name }, icon('download', 16), h('span', { t: 'card.downloaded' })));
-        triggerDownload(result.url, result.name);
+        const save = h('button', { type: 'button', class: 'dl' }, icon('download', 16), h('span', { t: 'card.downloaded' }));
+        save.addEventListener('click', () => saveReceived(result));
+        li = h('li', { class: 'ok' }, icon('check', 16), h('span', { class: 'name', text: result.name }), save);
+        // iPhone and iPad wait for a tap, because Safari there would open the file over this page.
+        if (!isIOS()) triggerDownload(result.url, result.name);
       } else if (ok) {
         li = h('li', { class: 'ok' }, icon('check', 16), h('span', { class: 'name', text: result?.name || file.name }), h('span', { class: 'size', t: 'card.saved' }));
       } else {

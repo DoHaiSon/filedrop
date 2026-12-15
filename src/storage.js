@@ -104,7 +104,7 @@ async function diskSink(meta) {
       await w.close();
       const file = await fh.getFile();
       const blob = meta.type ? file.slice(0, file.size, meta.type) : file;
-      return { kind: 'memory', name: meta.name, url: keepUrl(blob), size: file.size };
+      return { kind: 'memory', name: meta.name, url: keepUrl(blob), blob, size: file.size };
     },
     abort: () => { w.abort().catch(() => {}).finally(remove); },
   };
@@ -117,7 +117,7 @@ function memorySink(meta) {
     close: async () => {
       const blob = new Blob(parts, { type: meta.type || 'application/octet-stream' });
       parts = null;
-      return { kind: 'memory', name: meta.name, url: keepUrl(blob), size: blob.size };
+      return { kind: 'memory', name: meta.name, url: keepUrl(blob), blob, size: blob.size };
     },
     abort: () => { parts = null; },
   };
@@ -139,11 +139,40 @@ export function forget(url) {
   if (urls.delete(url)) URL.revokeObjectURL(url);
 }
 
+// iPhone and iPad (every browser there is Safari underneath). Safari on these opens a
+// downloaded PDF or picture in the same tab, which ends the page and every transfer on it.
+export function isIOS() {
+  const n = nav();
+  const ua = n.userAgent || '';
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (n.maxTouchPoints || 0) > 1);
+}
+
+// Saves one received file when the person taps its button. On iPhone and iPad it opens the
+// share sheet (Save to Files, Save Image), and otherwise a download that never replaces
+// this page: a plain binary type so the browser cannot show it inline, in a new tab.
+export async function saveReceived(result) {
+  const blob = result.blob;
+  if (isIOS() && blob) {
+    const file = new File([blob], result.name, { type: blob.type || 'application/octet-stream' });
+    const n = nav();
+    if (n.canShare && n.canShare({ files: [file] })) {
+      try { await n.share({ files: [file] }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    }
+    const url = keepUrl(new Blob([blob], { type: 'application/octet-stream' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = result.name; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    return;
+  }
+  triggerDownload(result.url, result.name);
+}
+
 export function triggerDownload(url, name) {
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
   a.rel = 'noopener';
+  a.target = '_blank'; // a browser that ignores download opens a new tab, never this one
   document.body.appendChild(a);
   a.click();
   a.remove();
