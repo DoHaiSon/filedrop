@@ -11,13 +11,16 @@ import {
 
 export const DEFAULTS = {
   windowBytes: 16 * 1024 * 1024, // unacknowledged bytes in flight
-  resendMs: 3000, // resend unacknowledged chunks when acks stall this long
+  resendMs: 5000, // probe with the oldest unacknowledged chunk when acks stall this long
   helloTimeoutMs: 20000,
   doneTimeoutMs: 120000,
   bufferHigh: 4 * 1024 * 1024, // pause when the data channel buffer is this full
+  pingMs: 10000, // a small control message this often, so each side knows the other is there
+  idleMs: 45000, // the other device counts as gone after this long without a word
 };
 
 export const MAX_FILES_PER_BATCH = 10000;
+const READ_BLOCK = 4 * 1024 * 1024;
 export const BIG_FILE = 2 * 1024 * 1024 * 1024;
 
 class Emitter {
@@ -73,7 +76,9 @@ class Session extends Emitter {
       const send = channel.send.bind(channel);
       this.ch = Object.create(channel, { send: { value: (u8) => { countBytes('up', u8.byteLength); return send(u8); } } });
     }
+    this.lastHeard = now();
     channel.onMessage((data) => {
+      this.lastHeard = now();
       const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
       if (this._meter) countBytes('down', u8.byteLength);
       this._queue = this._queue.then(() => this._incoming(u8)).catch((e) => this.fail(e));
@@ -123,7 +128,10 @@ class Session extends Emitter {
       if (f.file !== CTRL_FILE || f.chunk <= this.recvSeq) return; // replay or garbage
       const pt = await openFrame(this.keys.recvKey, f, f.chunk);
       this.recvSeq = f.chunk;
-      await this.onCtrl(JSON.parse(dec.decode(pt)));
+      const m = JSON.parse(dec.decode(pt));
+      if (m.t === 'ping') return;
+      if (m.t === 'bye') { this.close(); return; }
+      await this.onCtrl(m);
     } else if (f.type === T_DATA) {
       await this.onData(f);
     }
@@ -154,6 +162,29 @@ class Session extends Emitter {
     this.close();
   }
 
+  // Once both sides have keys: ping the other side now and then, and treat it as gone
+  // when nothing at all has come from it for a while (a phone that locked its screen or
+  // lost its network closes nothing, so its data channel can look open for minutes).
+  _startHeartbeat() {
+    if (this._beat || !this.opts.pingMs) return;
+    this.lastHeard = now();
+    this._beat = setInterval(() => {
+      if (this.closed) return;
+      if (now() - this.lastHeard > this.opts.idleMs) { this.close(); return; }
+      this.sendCtrl({ t: 'ping' }).catch(() => {});
+    }, this.opts.pingMs);
+    this._beat.unref?.();
+  }
+
+  // Tells the other side we are leaving, so its screen updates at once, then closes.
+  // Used when the tab closes: the goodbye is sent if the browser lets it go in time.
+  leave() {
+    if (this.closed) return;
+    if (this.keys) this.sendCtrl({ t: 'bye' }).catch(() => {}).finally(() => this.close());
+    else this.close();
+    setTimeout(() => this.close(), 300);
+  }
+
   close() {
     if (this.closed) return;
     try { this.ch.close(); } catch { /* ignore */ }
@@ -163,6 +194,7 @@ class Session extends Emitter {
   _closed(by) {
     if (this.closed) return;
     this.closed = true;
+    clearInterval(this._beat);
     this.onClosed?.();
     this.emit('closed', { by });
   }
@@ -179,6 +211,7 @@ export class SenderSession extends Session {
     this.batchWaiters = new Map();
     this._wake = null;
     this.resends = 0;
+    this.stats = { chunks: 0, readMs: 0, sealMs: 0, waitMs: 0 };
   }
 
   async start() {
@@ -187,6 +220,7 @@ export class SenderSession extends Session {
       throw codedError('keyMismatch', "The receiver's key does not match the QR code");
     }
     this.keys = await deriveSession(this.identity, peerPub, 'sender', this.opts.extractableKeys);
+    this._startHeartbeat();
     this.peerName = peerName;
     this.emit('ready', { code: this.keys.code, peerName });
     return this.keys.code;
@@ -266,23 +300,58 @@ export class SenderSession extends Session {
     // reading a phone's photo twice does not always give identical bytes, and the file
     // hash covers what was sent the first time.
     const sentBytes = new Map();
+    // The file is read in large blocks, and the next block is read while the current one
+    // is sent: one small read per chunk is slow on phones.
+    const block = Math.max(cs, Math.floor(READ_BLOCK / cs) * cs);
+    const readBlock = (start) => {
+      const t0 = now();
+      const p = file.slice(start, Math.min(size, start + block)).arrayBuffer().then((b) => { this.stats.readMs += now() - t0; return new Uint8Array(b); });
+      p.catch(() => {});
+      return { start, p };
+    };
+    let cur = null;
+    let ahead = null;
+    const chunkData = async (c) => {
+      const start = c * cs;
+      const bs = Math.floor(start / block) * block;
+      if (!cur || cur.start !== bs) {
+        cur = ahead && ahead.start === bs ? ahead : readBlock(bs);
+        ahead = bs + block < size ? readBlock(bs + block) : null;
+      }
+      const data = await cur.p;
+      const off = start - bs;
+      return data.subarray(off, off + chunkLength(size, cs, c));
+    };
     const send = async (c, fresh) => {
-      let data = fresh ? null : sentBytes.get(c);
-      if (!data) {
-        const start = c * cs;
-        data = new Uint8Array(await file.slice(start, start + chunkLength(size, cs, c)).arrayBuffer());
-        if (!fresh) return; // already acknowledged meanwhile
+      let data = sentBytes.get(c);
+      if (fresh) {
+        data = await chunkData(c);
         hasher.update(data);
         sentBytes.set(c, data);
-      }
+      } else if (!data) return; // already acknowledged meanwhile
+      const t0 = now();
+      const frame = await sealFrame(this.keys.sendKey, T_DATA, i, c, c + 1, data);
+      const t1 = now();
       await this.waitBuffer();
+      this.stats.sealMs += t1 - t0;
+      this.stats.waitMs += now() - t1;
+      this.stats.chunks++;
       if (this.closed) return;
-      this.ch.send(await sealFrame(this.keys.sendKey, T_DATA, i, c, c + 1, data));
+      this.ch.send(frame);
     };
     let next = 0;
     let lastAcked = 0;
     let lastMove = now();
+    const began = now();
+    let lastReport = 0;
+    const report = (force) => {
+      if (!this.ch.report || (!force && now() - lastReport < 2000)) return;
+      lastReport = now();
+      const secs = Math.max(0.001, (now() - began) / 1000);
+      this.ch.report({ ...this.stats, cs, resends: this.resends, mbps: Math.round((Math.min(size, st.acked * cs) * 8) / secs / 1e5) / 10 });
+    };
     while (st.acked < n) {
+      report(false);
       if (this.closed) throw codedError('closed', 'Connection closed');
       if (st.nack.size) {
         const list = [...st.nack].sort((a, b) => a - b);
@@ -297,12 +366,19 @@ export class SenderSession extends Session {
       }
       if (st.acked >= n) break;
       if (st.acked !== lastAcked) { lastAcked = st.acked; lastMove = now(); }
-      else if (now() - lastMove > this.opts.resendMs) {
-        for (let c = st.acked; c < next; c++) { await send(c, false); this.resends++; }
+      else if (now() - lastMove > this.opts.resendMs && this.ch.bufferedAmount < cs) {
+        // The data channel is reliable, so a slow network is not a lost chunk. Resending
+        // the whole window here would only pile duplicates onto a slow relay. Send the
+        // oldest chunk again: the receiver answers it with an acknowledgement, which
+        // recovers from an acknowledgement that went missing.
+        await send(st.acked, false);
+        this.resends++;
         lastMove = now();
       }
       if (!sent && !st.nack.size && st.acked < n) await this._waitSignal(Math.min(500, this.opts.resendMs));
     }
+    cur = ahead = null;
+    report(true);
     const sha = toHex(hasher.digest());
     await this.sendCtrl({ t: 'end', i, sha256: sha });
     const res = await Promise.race([doneP, sleep(this.opts.doneTimeoutMs).then(() => ({ ok: false, reason: 'timeout' }))]);
@@ -325,6 +401,7 @@ export class ReceiverSession extends Session {
   async start() {
     const { peerPub, peerName } = await this._handshake();
     this.keys = await deriveSession(this.identity, peerPub, 'receiver', this.opts.extractableKeys);
+    this._startHeartbeat();
     this.peerName = peerName;
     this.emit('ready', { code: this.keys.code, peerName });
     return this.keys.code;

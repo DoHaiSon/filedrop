@@ -160,7 +160,12 @@ input.link:focus, select.link:focus { outline: 2px solid var(--accent); outline-
 .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); color: var(--subtle); text-align: center; }
 .senders { display: flex; flex-direction: column; gap: 12px; }
 .sender { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); }
-.sender.gone { opacity: .6; }
+.sender.gone .sender-head .avatar, .sender.gone .sender-head h3 { opacity: .55; }
+.sender.gone .codebadge { display: none; }
+.badge.gonebadge { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.files.queue li { color: var(--muted); }
+.upnext { margin-top: 12px; }
+.upnext > p { margin: 0 0 6px; }
 .sender-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sender-head h3 { font-size: 1rem; flex: 1; min-width: 8em; }
 .avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
@@ -545,11 +550,10 @@ body::after {
   transition: opacity .6s ease;
 }
 body[data-xfer]::after { opacity: .14; }
-body[data-xfer="down"]::after { animation: flow-down 1.6s linear infinite; }
-body[data-xfer="up"]::after { animation: flow-down 1.6s linear infinite; transform: scaleY(-1); } /* flipped: arrows point and move up */
-body[data-xfer="both"]::after { opacity: .1; animation: flow-down 1.6s linear infinite; }
-@keyframes flow-down { from { -webkit-mask-position: 0 0; mask-position: 0 0; } to { -webkit-mask-position: 0 96px; mask-position: 0 96px; } }
-@media (prefers-reduced-motion: reduce) { body[data-xfer]::after { animation: none; } }
+/* The position is moved from script (flow.js), at a speed that follows the transfer rate. */
+body[data-xfer]::after { -webkit-mask-position: 0 var(--flow-y, 0px); mask-position: 0 var(--flow-y, 0px); }
+body[data-xfer="up"]::after { transform: scaleY(-1); } /* flipped: arrows point and move up */
+body[data-xfer="both"]::after { opacity: .1; }
 
 /* How it works: security and FAQ are sections of the same page */
 .two h2 { margin-bottom: 0; }

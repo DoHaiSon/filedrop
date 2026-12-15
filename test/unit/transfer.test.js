@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createIdentity, keyHash } from '../../src/crypto.js';
 import { SenderSession, ReceiverSession, cleanName } from '../../src/transfer.js';
 import { decodeHeader, T_DATA, T_CTRL } from '../../src/framing.js';
-import { channelPair, randomBlob, memorySink } from './helpers.js';
+import { channelPair, randomBlob, memorySink, sameBytes } from './helpers.js';
 
 async function setup({ fault, back, opts = {}, wrongKey = false, mms } = {}) {
   const [sCh, rCh] = channelPair({ faultAtoB: fault, faultBtoA: back, maxMessageSize: mms });
@@ -141,6 +141,45 @@ describe('transfer', () => {
     await Promise.all([1, 2, 3, 4, 5].map((k) => t.receiver.sendCtrl({ t: 'ping', k: 'x'.repeat(k * 5000) })));
     expect(seqs.length).toBe(5);
     expect(seqs).toEqual([...seqs].sort((x, y) => x - y));
+  });
+
+  it('a slow link gets one probe chunk, never the whole window again', async () => {
+    // Hold every data frame for 400 ms (a slow relay). With resendMs 150 the old code
+    // sent every unacknowledged chunk again, which buried a slow relay in duplicates.
+    const [sCh, rCh] = channelPair({ maxMessageSize: 16 * 1024 });
+    const orig = sCh.send.bind(sCh);
+    sCh.send = (u8) => { if (decodeHeader(u8).type === T_DATA) setTimeout(() => orig(u8), 400); else orig(u8); };
+    const rid = await createIdentity();
+    const receiver = new ReceiverSession(rCh, { identity: rid, name: 'r', opts: { resendMs: 150 } });
+    const sender = new SenderSession(sCh, { identity: await createIdentity(), expectedKeyHash: await keyHash(rid.pub), name: 's', opts: { resendMs: 150 } });
+    const m = memorySink();
+    receiver.on('offer', (o) => receiver.accept(o.batch, () => m.sink));
+    await Promise.all([sender.start(), receiver.start()]);
+    const a = randomBlob(20 * (16 * 1024 - 25));
+    await sender.sendBatch([a.file]);
+    expect(sameBytes(m.bytes(), a.bytes)).toBe(true);
+    expect(sender.resends).toBeLessThanOrEqual(3);
+  });
+
+  it('treats a silent peer as gone, and a goodbye closes the other side at once', async () => {
+    const t = await setup({ opts: { pingMs: 50, idleMs: 200 } });
+    await handshake(t);
+    // Pings keep a quiet but present peer connected.
+    await new Promise((r) => setTimeout(r, 400));
+    expect(t.sender.closed).toBe(false);
+    expect(t.receiver.closed).toBe(false);
+    const closed = new Promise((r) => t.receiver.on('closed', r));
+    t.sender.leave();
+    await closed;
+    expect(t.receiver.closed).toBe(true);
+
+    let silent = false;
+    const u = await setup({ back: (x) => (silent ? null : x), opts: { pingMs: 50, idleMs: 200 } });
+    await handshake(u);
+    silent = true; // the receiver goes quiet without closing anything
+    const gone = new Promise((r) => u.sender.on('closed', r));
+    await gone;
+    expect(u.sender.closed).toBe(true);
   });
 
   it('keeps the window: never more than windowBytes unacknowledged', async () => {

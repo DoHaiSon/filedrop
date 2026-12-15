@@ -3,7 +3,7 @@ import { relayReport } from './ice.js';
 // WebRTC does for the last few connections on this page: the ICE servers in use, the
 // kinds of address each side offered, the ICE states and the path finally used.
 // Nothing here leaves the page; the Copy button puts a plain-text summary on the clipboard.
-import { connectionRoute } from './peer-route.js';
+import { connectionInfo } from './peer-route.js';
 
 const KINDS = ['host', 'mdns', 'srflx', 'prflx', 'relay'];
 const attempts = [];
@@ -30,7 +30,8 @@ export function track(pc, role) {
       if (scheme in servers) servers[scheme]++;
     }
   } catch { /* ignore */ }
-  const a = { role, at: Date.now(), servers, local: zero(), remote: zero(), states: [], route: null };
+  const a = { role, at: Date.now(), servers, local: zero(), remote: zero(), states: [], route: null, proto: null, rtt: null, xfer: null };
+  try { pc.__fdDiag = a; } catch { /* ignore */ }
   attempts.unshift(a);
   if (attempts.length > 4) attempts.pop();
   emit();
@@ -70,7 +71,8 @@ export function track(pc, role) {
         if (k in remote) remote[k]++;
       });
       for (const k of KINDS) a.remote[k] = Math.max(a.remote[k], remote[k]);
-      a.route = await connectionRoute(pc);
+      const info = await connectionInfo(pc);
+      if (info) { a.route = info.route; a.proto = info.proto; a.rtt = info.rtt; }
     } catch { /* ignore */ }
     emit();
   };
@@ -79,6 +81,20 @@ export function track(pc, role) {
     if (['connected', 'completed', 'failed', 'disconnected'].includes(pc.iceConnectionState)) collect();
   });
   return a;
+}
+
+// Timing of a transfer on this device, so a slow send shows where the time goes:
+// reading the file, encrypting, or waiting for the network.
+export function noteTransfer(a, x) {
+  if (!a) return;
+  a.xfer = x;
+  emit();
+}
+
+export function xferText(x) {
+  if (!x?.chunks) return '';
+  const per = (ms) => (ms / x.chunks).toFixed(1);
+  return `${x.chunks} chunks of ${Math.round(x.cs / 1024)} KB, ${x.mbps} Mb/s, per chunk read ${per(x.readMs)} ms, encrypt ${per(x.sealMs)} ms, network wait ${per(x.waitMs)} ms, resent ${x.resends}`;
 }
 
 export function summary(list = attempts) {
@@ -91,6 +107,7 @@ export function summary(list = attempts) {
     `  this device offered: ${fmt(a.local)}`,
     `  other device offered: ${fmt(a.remote)}`,
     `  states: ${a.states.join(' > ') || 'none'}`,
-    `  path: ${a.route || 'none'}`,
+    `  path: ${a.route || 'none'}${a.proto ? ` over ${a.proto}` : ''}${a.rtt != null ? `, round trip ${a.rtt} ms` : ''}`,
+    ...(a.xfer ? [`  sending: ${xferText(a.xfer)}`] : []),
   ].join('\n'))].join('\n');
 }

@@ -44,6 +44,7 @@ async function connect(root, target) {
     ({ channel } = await net.connectSender(target.sessionId));
     session = new SenderSession(channel, { identity, expectedKeyHash: target.keyHash, name: deviceName() });
     const code = await session.start();
+    window.addEventListener('pagehide', () => session.leave());
     session.on('closed', () => { setStatus('bad', 's.closed'); work.hidden = true; codeBox.hidden = true; });
     const peer = session.peerName;
     setStatus('ok', 's.connected', { name: () => peer || t('s.receiver') });
@@ -67,6 +68,9 @@ async function connect(root, target) {
 
 function buildPicker(work, session) {
   let chosen = [];
+  // Batches waiting their turn: more files can be picked while a batch is on its way.
+  const queue = [];
+  let running = false;
   const fileInput = h('input', { type: 'file', multiple: true, id: 'pick', class: 'visually-hidden' });
   const drop = h('label', { class: 'drop', for: 'pick' },
     h('span', { class: 'drop-icon' }, icon('upload', 28)),
@@ -79,15 +83,27 @@ function buildPicker(work, session) {
   const bar = progressBar();
   const amount = h('span', { class: 'amount' });
   const prog = h('div', { class: 'prog', hidden: true }, bar, amount);
+  const upnextList = h('ul', { class: 'files queue' });
+  const upnext = h('div', { class: 'upnext', hidden: true }, h('p', { class: 'muted small', t: 's.upnext' }), upnextList);
   const history = h('ul', { class: 'files' });
+  const sizeOf = (files) => files.reduce((n, f) => n + f.size, 0);
 
+  const renderButton = () => {
+    send.disabled = !chosen.length;
+    const params = { n: chosen.length, size: () => formatBytes(sizeOf(chosen)) };
+    if (!chosen.length) bind(sendLabel, 's.send');
+    else bind(sendLabel, running ? 's.queuen' : 's.sendn', params);
+  };
+  const renderQueue = () => {
+    upnext.hidden = !queue.length;
+    upnextList.replaceChildren(...queue.map((files) => h('li', {}, icon('clock', 16),
+      h('span', { class: 'name', text: files.length === 1 ? files[0].name : t('s.queued', { n: files.length }) }),
+      h('span', { class: 'size', text: formatBytes(sizeOf(files)) }))));
+  };
   const setFiles = (files) => {
     chosen = [...files];
-    const total = chosen.reduce((n, f) => n + f.size, 0);
     list.replaceChildren(...chosen.map((f) => h('li', {}, icon('file', 16), h('span', { class: 'name', text: f.name }), h('span', { class: 'size', text: formatBytes(f.size) }))));
-    send.disabled = !chosen.length || session.sending;
-    if (chosen.length) bind(sendLabel, 's.sendn', { n: chosen.length, size: () => formatBytes(total) });
-    else bind(sendLabel, 's.send');
+    renderButton();
   };
   fileInput.addEventListener('change', () => setFiles(fileInput.files));
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
@@ -105,25 +121,38 @@ function buildPicker(work, session) {
   session.on('fileDone', ({ file }) => {
     history.prepend(h('li', { class: 'ok' }, icon('check', 16), h('span', { class: 'name', text: file.name }), h('span', { class: 'size', t: 's.sent' })));
   });
+  session.on('closed', () => { queue.length = 0; renderQueue(); });
 
-  send.addEventListener('click', async () => {
-    if (!chosen.length || session.sending) return;
-    const files = chosen;
+  const pump = async () => {
+    if (running) return;
+    running = true;
+    renderButton();
+    window.onbeforeunload = (e) => { e.preventDefault(); e.returnValue = ''; };
+    while (queue.length && !session.closed) {
+      const files = queue.shift();
+      renderQueue();
+      try {
+        const res = await session.sendBatch(files);
+        if (res.accepted) bind(status, 's.done', { n: files.length });
+      } catch (e) {
+        bind(status, 's.failed', { msg: () => errorText(e) });
+      } finally {
+        prog.hidden = true;
+      }
+    }
+    window.onbeforeunload = null;
+    running = false;
+    renderButton();
+  };
+
+  send.addEventListener('click', () => {
+    if (!chosen.length) return;
+    queue.push(chosen);
     setFiles([]);
     fileInput.value = '';
-    send.disabled = true;
-    window.onbeforeunload = (e) => { e.preventDefault(); e.returnValue = ''; };
-    try {
-      const res = await session.sendBatch(files);
-      if (res.accepted) bind(status, 's.done', { n: files.length });
-    } catch (e) {
-      bind(status, 's.failed', { msg: () => errorText(e) });
-    } finally {
-      window.onbeforeunload = null;
-      prog.hidden = true;
-      send.disabled = !chosen.length;
-    }
+    renderQueue();
+    pump();
   });
 
-  work.replaceChildren(h('h2', { class: 'card-title' }, icon('upload', 20), h('span', { t: 's.pick.title' })), fileInput, drop, list, send, status, prog, history);
+  work.replaceChildren(h('h2', { class: 'card-title' }, icon('upload', 20), h('span', { t: 's.pick.title' })), fileInput, drop, list, send, status, prog, upnext, history);
 }

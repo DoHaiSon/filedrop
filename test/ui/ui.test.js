@@ -125,6 +125,44 @@ describe('sender page', () => {
     expect(got.reduce((a, b) => a + b, 0)).toBe(3000);
   });
 
+  it('files picked while a batch is on its way wait in the queue and go next', async () => {
+    const rid = await createIdentity();
+    const offers = [];
+    const got = [];
+    hooks.connect = async () => {
+      const [mine, theirs] = channelPair();
+      const receiver = new ReceiverSession(theirs, { identity: rid, name: 'PC' });
+      // The receiver answers each offer only when the test says so.
+      receiver.on('offer', (o) => offers.push(() => receiver.accept(o.batch, (m) => ({ write: async () => {}, close: async () => { got.push(m.name); return {}; } }))));
+      receiver.start();
+      return { channel: mine };
+    };
+    const root = document.getElementById('app');
+    runSender(root, { sessionId: 'AAAAAAAAAAAAAAAAAAAAAA', keyHash: await keyHash(rid.pub) });
+    await until(() => root.querySelector('.codebox:not([hidden]) .code'));
+    const input = root.querySelector('input[type=file]');
+    const pick = (name) => {
+      Object.defineProperty(input, 'files', { value: [new NodeFile([new Uint8Array(1000)], name)], configurable: true });
+      input.dispatchEvent(new Event('change'));
+    };
+    const sendBtn = () => root.querySelector('button.wide');
+    pick('one.bin');
+    sendBtn().click();
+    await until(() => offers.length === 1);
+    pick('two.bin');
+    expect(sendBtn().disabled).toBe(false);
+    expect(sendBtn().textContent).toContain('Add 1 file(s) to the queue');
+    sendBtn().click();
+    expect(root.querySelector('.upnext').hidden).toBe(false);
+    expect(root.querySelector('.upnext').textContent).toContain('two.bin');
+    offers[0]();
+    await until(() => offers.length === 2);
+    expect(root.querySelector('.upnext').hidden).toBe(true);
+    offers[1]();
+    await until(() => got.length === 2);
+    expect(got).toEqual(['one.bin', 'two.bin']);
+  });
+
   it('a link whose key does not match stops with a warning', async () => {
     hooks.connect = async () => {
       const [mine, theirs] = channelPair();

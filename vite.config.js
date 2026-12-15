@@ -1,6 +1,8 @@
 import { defineConfig, loadEnv } from 'vite';
+import { seo } from './tools/og/plugin.js';
 
 // VITE_BASE: './' (default) works on any sub-path, e.g. https://<user>.github.io/file-drop/
+// VITE_SITE_URL: public address, used for canonical links, sitemap and social previews.
 // VITE_RELAY_URL: PeerJS relay, default wss://0.peerjs.com/ (the CSP below follows it).
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -30,6 +32,6 @@ export default defineConfig(({ mode }) => {
     plugins: [{
       name: 'csp',
       transformIndexHtml: (html) => html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="${csp}">`),
-    }],
+    }, seo({ site: env.VITE_SITE_URL || 'https://dohaison.github.io/filedrop/' })],
   };
 });

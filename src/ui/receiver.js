@@ -5,7 +5,7 @@ import { ReceiverSession } from '../transfer.js';
 import { net } from '../net.js';
 import { routePill } from './route.js';
 import { diagPanel } from './diag.js';
-import { canUseFolder, ensureFolder, folderName, openSink, triggerDownload, isSafari } from '../storage.js';
+import { canStreamToDisk, openSink, triggerDownload, isSafari, cleanLeftovers } from '../storage.js';
 import { deviceName, formatBytes, formatCode } from '../device.js';
 import { bind, errorText, setText } from '../i18n/index.js';
 import { h, progressBar, copyText } from './dom.js';
@@ -34,17 +34,9 @@ export async function runReceiver(root) {
   copyBtn.addEventListener('click', () => copyText(link, copyLabel));
   const stat = status('busy', 'r.status.connecting');
 
-  const saveInfo = h('p', { class: 'muted' });
-  const saveExtra = h('p', { class: 'muted small', hidden: true, t: 'r.save.safari' });
-  const folderBtn = h('button', { class: 'btn', type: 'button' }, icon('folder', 18), h('span', { t: 'r.save.pick' }));
-  const renderSave = () => {
-    const name = folderName();
-    if (name) { bind(saveInfo, 'r.save.folder', { name }); folderBtn.hidden = true; }
-    else if (canUseFolder()) { bind(saveInfo, 'r.save.canfolder'); folderBtn.hidden = false; }
-    else { bind(saveInfo, 'r.save.memory'); folderBtn.hidden = true; saveExtra.hidden = !isSafari(); }
-  };
-  folderBtn.addEventListener('click', async () => { await ensureFolder(); renderSave(); });
-  renderSave();
+  cleanLeftovers();
+  const saveInfo = h('p', { class: 'muted', t: 'r.save.memory' });
+  const saveExtra = h('p', { class: 'muted small', hidden: canStreamToDisk() || !isSafari(), t: 'r.save.safari' });
 
   const senders = h('div', { class: 'senders' });
   const empty = h('div', { class: 'empty' }, icon('devices', 28), h('p', { t: 'r.empty' }));
@@ -60,7 +52,7 @@ export async function runReceiver(root) {
       ),
       h('div', { class: 'stack' },
         h('div', { class: 'card devices' }, h('h2', { class: 'card-title' }, icon('devices', 20), h('span', { t: 'r.devices' })), empty, senders),
-        h('div', { class: 'card savecard' }, h('h2', { class: 'card-title' }, icon('folder', 20), h('span', { t: 'r.save.title' })), saveInfo, saveExtra, folderBtn),
+        h('div', { class: 'card savecard' }, h('h2', { class: 'card-title' }, icon('folder', 20), h('span', { t: 'r.save.title' })), saveInfo, saveExtra),
       ),
     ),
     diagPanel(),
@@ -100,7 +92,7 @@ export async function runReceiver(root) {
       h('p', { class: 'summary', t: ['dlg.summary', { n: offer.files.length, size: () => formatBytes(offer.total) }] }),
       list,
       ...(offer.big ? [h('p', { class: 'warn' }, icon('alert', 18), h('span', { t: 'dlg.big' }))] : []),
-      ...(offer.big && !canUseFolder() ? [h('p', { class: 'warn' }, icon('alert', 18), h('span', { t: 'dlg.bigmem' }))] : []),
+      ...(offer.big && !canStreamToDisk() ? [h('p', { class: 'warn' }, icon('alert', 18), h('span', { t: 'dlg.bigmem' }))] : []),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', t: 'dlg.decline', onclick: () => close(false) }),
         h('button', { class: 'btn primary', type: 'button', t: 'dlg.accept', onclick: () => close(true) }),
@@ -111,8 +103,11 @@ export async function runReceiver(root) {
     dlg.showModal();
   };
 
+  const sessions = new Set();
+  window.addEventListener('pagehide', () => { for (const s of sessions) s.leave(); });
   const onChannel = (channel) => {
     const session = new ReceiverSession(channel, { identity, name: deviceName() });
+    sessions.add(session);
     const card = senderCard();
     empty.hidden = true;
     senders.prepend(card.el);
@@ -125,7 +120,7 @@ export async function runReceiver(root) {
     session.on('progress', ({ file, bytes }) => card.progress(file, bytes));
     session.on('fileDone', (d) => { active = Math.max(0, active - 1); card.done(d); });
     session.on('error', (e) => card.note('card.error', { msg: () => errorText(e) }));
-    session.on('closed', () => card.closed());
+    session.on('closed', () => { sessions.delete(session); card.closed(); });
     session.start().catch((e) => session.fail(e));
   };
 
@@ -195,7 +190,8 @@ function senderCard() {
       el.classList.add('gone');
       prog.hidden = true;
       setText(current, '');
-      code.after(h('span', { class: 'badge muted', t: 'card.gone' }));
+      code.after(h('span', { class: 'badge gonebadge' }, icon('unplug', 14), h('span', { t: 'card.gone' })));
+      route.replaceChildren();
     },
   };
 }

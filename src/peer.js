@@ -78,6 +78,7 @@ export function relayOptions(url = import.meta.env?.VITE_RELAY_URL || DEFAULT_RE
 
 
 import { connectionRoute } from './peer-route.js';
+import { noteTransfer } from './diag.js';
 import { track } from './diag.js';
 export { connectionRoute };
 
@@ -99,6 +100,13 @@ export function wrapConnection(conn) {
   pc?.addEventListener?.('connectionstatechange', () => {
     if (pc.connectionState === 'failed' || pc.connectionState === 'closed') fireClose();
   });
+  // 'disconnected' can recover by itself, so give it a few seconds before calling it gone.
+  let lostTimer = null;
+  pc?.addEventListener?.('iceconnectionstatechange', () => {
+    const s = pc.iceConnectionState;
+    if (s === 'disconnected') { if (!lostTimer) lostTimer = setTimeout(fireClose, 10000); }
+    else { clearTimeout(lostTimer); lostTimer = null; if (s === 'failed' || s === 'closed') fireClose(); }
+  });
   let mms = pc?.sctp?.maxMessageSize;
   if (!mms) mms = 64 * 1024; // unknown: stay conservative
   return {
@@ -106,6 +114,7 @@ export function wrapConnection(conn) {
     route: () => connectionRoute(conn.peerConnection).catch(() => null),
     get bufferedAmount() { return dc.bufferedAmount; },
     maxMessageSize: mms,
+    report(x) { noteTransfer(pc?.__fdDiag, x); },
     send(u8) { dc.send(u8); },
     onMessage(cb) { dc.addEventListener('message', (e) => cb(e.data)); },
     onClose(cb) { closeCbs.push(cb); },

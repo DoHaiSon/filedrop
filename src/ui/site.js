@@ -4,6 +4,7 @@ import { currentTheme, toggleTheme, onThemeChange } from '../theme.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { onSpeed, formatBps } from '../speed.js';
+import { setFlow } from './flow.js';
 
 let role = 'receiver';
 const AUTHOR_NAME = 'Do Hai Son';
@@ -60,6 +61,7 @@ function speedMeter() {
     lastS = s;
     // Arrows drift across the background while files move: down when receiving, up when sending.
     if (s.dir) document.body.dataset.xfer = s.dir; else delete document.body.dataset.xfer;
+    setFlow(s.dir, s.dir === 'up' ? s.up.bps : s.dir === 'down' ? s.down.bps : Math.max(s.up.bps || 0, s.down.bps || 0));
     show(down, s.down, 'speed.down');
     show(up, s.up, 'speed.up');
     if (s.active) {

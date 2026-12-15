@@ -28,12 +28,13 @@ src/crypto.js       keys, HKDF, AES-GCM frames, verification code
 src/framing.js      frame header, nonces, chunk sizes
 src/transfer.js     protocol: hello, offer/accept, windowed chunks, resend, SHA-256 check
 src/peer.js         PeerJS relay and data channel wrapper
-src/storage.js      folder writing or in-memory download
+src/storage.js      temporary storage for received files, cleaned when the tab closes
 src/i18n/           translations (en.js is the reference; every language has the same keys)
 src/ui/             site shell, receiver and sender screens, styles, icons
 src/page.js         entry for how.html and about.html
 cloudflare/         optional Worker that hands out Cloudflare TURN credentials
 docs/               logo and screenshots for this README
+tools/og/           build-time SEO: share images, OG and Twitter tags, sitemap, robots.txt
 src/preview/        simulated other device for the preview build
 test/               unit, UI (jsdom) and end-to-end WebRTC tests
 ```
@@ -44,8 +45,12 @@ WebRTC needs a signalling relay so the two browsers can find each other. File Dr
 
 ### Storage
 
-- Chrome and Edge on computers: the receiver picks a folder once per session and files are written straight to disk.
-- Other browsers: each file is held in memory and downloaded when complete, so very large files depend on free memory. On Safari, files under 1 GB are best.
+- Every browser saves a received file through its normal download, so it lands in Downloads (or wherever the browser asks).
+- While a session is open, files wait for their Download button in the browser's private storage (OPFS) where available, otherwise in memory. Closing the tab clears them, and anything a crashed tab left behind is cleared on the next visit. On Safari, files under 1 GB are best.
+
+### Sharing and search
+
+`tools/og/plugin.js` runs during `npm run build`. It adds a canonical link, description, Open Graph and Twitter card tags to each page, structured data to the home page, writes `sitemap.xml` and `robots.txt`, and draws the 1200 x 630 share images in `og/` from an SVG template with [resvg](https://github.com/yisibl/resvg-js). Set `VITE_SITE_URL` when the site lives somewhere other than `https://dohaison.github.io/filedrop/`. The Inter font in `tools/og/fonts/` is under the SIL Open Font License.
 
 ### Security
 

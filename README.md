@@ -29,7 +29,8 @@
 - ⚡ **Direct:** device to device over WebRTC, same network first, then direct, then a relay.
 - 🔒 **End-to-end encrypted:** fresh keys every session and a 6-digit code to compare.
 - ♾️ **No account, no upload, no size limit.**
-- 👥 **Many senders at once** to one QR code.
+- 👥 **Many senders at once** to one QR code, and more files can join the queue while one is sending.
+- 🧹 **Leaves nothing behind:** received files are cleared when the tab closes.
 - 🌐 **Many languages**, light and dark mode, phones and computers.
 
 ## Use it

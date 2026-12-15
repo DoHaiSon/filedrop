@@ -3,6 +3,8 @@ name: Test and deploy to GitHub Pages
 on:
   push:
     branches: [master, main]
+    # Text and pictures for GitHub readers don't change the site.
+    paths-ignore: ['README.md', 'DISCLAIMER.md', 'LICENSE', 'docs/**']
   pull_request:
   workflow_dispatch:
 
