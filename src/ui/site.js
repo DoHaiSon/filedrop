@@ -178,7 +178,10 @@ function modeTile(kind, active) {
   h('span', { class: 'mode-text' },
     h('strong', { class: 'mode-title', t: recv ? 'nav.receive' : 'nav.send' }),
     h('span', { class: 'mode-desc', t: recv ? 'mode.receive.d' : 'mode.send.d' })),
-  active ? h('span', { class: 'mode-here' }, icon('check', 14), h('span', { t: 'mode.here' })) : null);
+  active ? h('span', { class: 'mode-here' }, icon('check', 14), h('span', { t: 'mode.here' })) : null,
+  // Switching modes never stops a transfer: the other mode keeps running, and its tile
+  // shows that it is still busy so the way back is obvious.
+  h('span', { class: 'mode-busy', 'aria-hidden': active ? 'true' : null }, h('span', { class: 'mode-busy-dot' }), h('span', { t: recv ? 'mode.busy.recv' : 'mode.busy.send' })));
 }
 
 // A first-visit guide: a pointer moves between the two choices and "taps" each one,

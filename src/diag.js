@@ -147,7 +147,8 @@ export function noteTransfer(a, x) {
 export function xferText(x) {
   if (!x?.chunks) return '';
   const per = (ms) => (ms / x.chunks).toFixed(1);
-  return `${x.chunks} chunks of ${Math.round(x.cs / 1024)} KB, ${x.mbps} Mb/s, per chunk read ${per(x.readMs)} ms, encrypt ${per(x.sealMs)} ms, network wait ${per(x.waitMs)} ms, resent ${x.resends}`;
+  const first = x.firstMs != null ? `first data ${x.firstMs} ms after accept, ` : '';
+  return `${first}${x.chunks} chunks of ${Math.round(x.cs / 1024)} KB, ${x.mbps} Mb/s, per chunk read ${per(x.readMs)} ms, encrypt ${per(x.sealMs)} ms, network wait ${per(x.waitMs)} ms, resent ${x.resends}`;
 }
 
 export function summary(list = attempts) {

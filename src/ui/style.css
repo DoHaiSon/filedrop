@@ -284,6 +284,11 @@ dialog .files { overflow-y: auto; max-height: 34vh; border: 1px solid var(--bord
 .mode.active { background: var(--c); border-color: var(--c); color: var(--c-ink); }
 .mode.active .mode-icon { background: var(--c-ink); color: var(--c); }
 .mode.active .mode-desc { color: var(--c-ink); opacity: .9; }
+.mode-busy { display: none; position: absolute; bottom: 10px; right: 12px; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; background: var(--c-ink); color: var(--c); font-size: .75rem; font-weight: 700; }
+.mode-busy-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: busy-pulse 1.2s ease-in-out infinite; }
+@keyframes busy-pulse { 50% { opacity: .3; } }
+body:is([data-xfer="up"], [data-xfer="both"]) .mode-send:not(.active) .mode-busy,
+body:is([data-xfer="down"], [data-xfer="both"]) .mode-recv:not(.active) .mode-busy { display: inline-flex; }
 .mode-here { position: absolute; top: 10px; right: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 6px; border-radius: 999px; background: var(--c-ink); color: var(--c); font-size: .75rem; font-weight: 700; }
 
 /* First-visit guide: a pointer glides between the tiles and taps each one */
@@ -552,21 +557,11 @@ dialog.confirm { background: color-mix(in srgb, var(--bg) 82%, #fff 18%); -webki
   .foot-line a.foot-top { position: static; }
 }
 
-/* While files move, soft arrows drift across the background: down on the receiving
-   side, up on the sending side. "Down" is always the bottom of the screen as held,
-   so it stays right when a phone turns between portrait and landscape. */
-body::after {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
-  background-color: var(--accent);
-  -webkit-mask-image: url(./flow.svg); mask-image: url(./flow.svg);
-  -webkit-mask-size: 96px 96px; mask-size: 96px 96px;
-  transition: opacity .6s ease;
-}
-body[data-xfer]::after { opacity: .14; }
-/* The position is moved from script (flow.js), at a speed that follows the transfer rate. */
-body[data-xfer]::after { -webkit-mask-position: 0 var(--flow-y, 0px); mask-position: 0 var(--flow-y, 0px); }
-body[data-xfer="up"]::after { transform: scaleY(-1); } /* flipped: arrows point and move up */
-body[data-xfer="both"]::after { opacity: .1; }
+/* While files move, arrows stream across the background (drawn by flow.js on this
+   canvas): down on the receiving side, up on the sending side. Faster data means faster,
+   longer and more arrows. The canvas follows the screen as held, portrait or landscape. */
+.flow-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+.flow-layer.on { opacity: 1; }
 
 /* How it works: security and FAQ are sections of the same page */
 .two h2 { margin-bottom: 0; }

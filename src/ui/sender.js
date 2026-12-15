@@ -46,6 +46,7 @@ async function connect(root, target) {
     session = new SenderSession(channel, { identity, expectedKeyHash: target.keyHash, name: deviceName(), opts: { deviceTag: tag } });
     const code = await session.start();
     window.addEventListener('pagehide', () => session.leave());
+    root.addEventListener('fd-close', () => session.leave(), { once: true });
     session.on('closed', () => { setStatus('bad', 's.closed'); work.hidden = true; codeBox.hidden = true; });
     const peer = session.peerName;
     setStatus('ok', 's.connected', { name: () => peer || t('s.receiver') });

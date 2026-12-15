@@ -21,6 +21,7 @@ export const DEFAULTS = {
 
 export const MAX_FILES_PER_BATCH = 10000;
 const READ_BLOCK = 4 * 1024 * 1024;
+const RELAY_CHUNK = 64 * 1024;
 export const BIG_FILE = 2 * 1024 * 1024 * 1024;
 
 class Emitter {
@@ -259,7 +260,12 @@ export class SenderSession extends Session {
     this.sending = true;
     let endMeter = null;
     try {
-      const cs = chunkSizeFor(this.ch.maxMessageSize);
+      let cs = chunkSizeFor(this.ch.maxMessageSize);
+      // Over a relay the round trip is long and the link slow, so a 256 KB chunk takes
+      // seconds to arrive whole and progress moves in jumps. Smaller chunks there make the
+      // first bytes show sooner and the progress smooth, at no cost in speed.
+      const route = this.ch.route ? await Promise.race([this.ch.route(), sleep(300).then(() => null)]).catch(() => null) : null;
+      if (route === 'relay') cs = Math.min(cs, RELAY_CHUNK);
       const batch = this.nextBatch++;
       const list = files.map((f) => ({ i: this.nextFile++, name: cleanName(f.name), size: f.size, type: String(f.type || '').slice(0, 100), cs }));
       const total = list.reduce((n, f) => n + f.size, 0);
@@ -270,6 +276,8 @@ export class SenderSession extends Session {
       this.batchWaiters.delete(batch);
       if (this.closed) throw codedError('closed', 'Connection closed');
       if (!ok) { this.emit('rejected', { batch }); return { accepted: false, files: list }; }
+      this._acceptedAt = now();
+      this.stats.firstMs = null;
       this.emit('accepted', { batch });
       if (this._meter) endMeter = beginTransfer('up');
       let base = 0;
@@ -302,26 +310,39 @@ export class SenderSession extends Session {
     // reading a phone's photo twice does not always give identical bytes, and the file
     // hash covers what was sent the first time.
     const sentBytes = new Map();
-    // The file is read in large blocks, and the next block is read while the current one
-    // is sent: one small read per chunk is slow on phones.
-    const block = Math.max(cs, Math.floor(READ_BLOCK / cs) * cs);
-    const readBlock = (start) => {
+    // The file is read in blocks, and the next block is read while the current one is
+    // sent: one small read per chunk is slow on phones. The first blocks are small so the
+    // first bytes leave at once (a 4 MB read of a phone photo can take a second or more),
+    // then they grow to READ_BLOCK.
+    const align = (b) => Math.max(cs, Math.floor(b / cs) * cs);
+    const RAMP = [align(256 * 1024), align(1024 * 1024)];
+    const blockLen = (k) => RAMP[k] ?? align(READ_BLOCK);
+    const readBlock = (start, k) => {
       const t0 = now();
-      const p = file.slice(start, Math.min(size, start + block)).arrayBuffer().then((b) => { this.stats.readMs += now() - t0; return new Uint8Array(b); });
+      const end = Math.min(size, start + blockLen(k));
+      const p = file.slice(start, end).arrayBuffer().then((b) => { this.stats.readMs += now() - t0; return new Uint8Array(b); });
       p.catch(() => {});
-      return { start, p };
+      return { start, end, k, p };
     };
     let cur = null;
     let ahead = null;
     const chunkData = async (c) => {
       const start = c * cs;
-      const bs = Math.floor(start / block) * block;
-      if (!cur || cur.start !== bs) {
-        cur = ahead && ahead.start === bs ? ahead : readBlock(bs);
-        ahead = bs + block < size ? readBlock(bs + block) : null;
+      if (!cur || start < cur.start || start >= cur.end) {
+        if (ahead && start >= ahead.start && start < ahead.end) cur = ahead;
+        else {
+          // Not in order (only after a reset): walk the block sizes to find the block.
+          let s0 = 0, k = 0;
+          while (start >= s0 + blockLen(k)) { s0 += blockLen(k); k++; }
+          cur = readBlock(s0, k);
+        }
+        ahead = null;
+        // Read the next block only once this one is in, so the two reads don't compete.
+        const mine = cur;
+        mine.p.then(() => { if (cur === mine && !ahead && mine.end < size) ahead = readBlock(mine.end, mine.k + 1); }, () => {});
       }
       const data = await cur.p;
-      const off = start - bs;
+      const off = start - cur.start;
       return data.subarray(off, off + chunkLength(size, cs, c));
     };
     const send = async (c, fresh) => {
@@ -339,6 +360,7 @@ export class SenderSession extends Session {
       this.stats.waitMs += now() - t1;
       this.stats.chunks++;
       if (this.closed) return;
+      if (this.stats.firstMs == null && this._acceptedAt) this.stats.firstMs = Math.round(now() - this._acceptedAt);
       this.ch.send(frame);
     };
     let next = 0;

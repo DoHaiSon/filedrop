@@ -53,6 +53,27 @@ describe('transfer', () => {
     expect(t.sinks.get('c.jpg').bytes()).toEqual(c.bytes);
   });
 
+  it('a file spanning the small first reads and the large ones arrives byte for byte', async () => {
+    const t = await setup();
+    await handshake(t);
+    const a = randomBlob(6 * 1024 * 1024 + 12345, 'big.bin');
+    const res = await t.sender.sendBatch([a.file]);
+    expect(res.accepted).toBe(true);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sameBytes(t.sinks.get('big.bin').bytes(), a.bytes)).toBe(true);
+    expect(t.sender.stats.firstMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('uses 64 KB chunks over a relay', async () => {
+    const t = await setup({ mms: 1024 * 1024 });
+    t.sCh.route = async () => 'relay';
+    await handshake(t);
+    let cs = 0;
+    t.receiver.on('offer', (o) => { cs = o.files[0].cs; });
+    await t.sender.sendBatch([randomBlob(200 * 1024).file]);
+    expect(cs).toBe(64 * 1024);
+  });
+
   it('every data frame fits the channel limit', async () => {
     let max = 0;
     const t = await setup({ mms: 16 * 1024, fault: (u8) => { max = Math.max(max, u8.length); return u8; } });

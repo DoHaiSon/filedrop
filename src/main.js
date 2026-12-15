@@ -2,7 +2,8 @@ import { loadIceServers } from './peer.js';
 import { DEMO, useDemoNet } from './net.js';
 import './ui/style.css';
 import { parseReceiverLink } from './id.js';
-import { detectLang, setLang, errorText, bind } from './i18n/index.js';
+import { detectLang, setLang, errorText, bind, t } from './i18n/index.js';
+import { snapshot } from './speed.js';
 import { buildShell, setRole, onModeChoose } from './ui/site.js';
 import { runReceiver } from './ui/receiver.js';
 import { runSender } from './ui/sender.js';
@@ -41,7 +42,11 @@ function takeLink() {
   const legacySend = location.hash === '#send';
   if (target || legacySend) history.replaceState(null, '', location.pathname + location.search);
   if (target) {
-    // A new link replaces any earlier sender view.
+    // A new link replaces any earlier sender view. If that view is still sending, ask
+    // first: never drop a transfer without the person saying so.
+    const sending = ['up', 'both'].includes(snapshot().dir);
+    if (views.sender && sending && !confirm(t('confirm.newlink'))) return 'sender';
+    views.sender?.dispatchEvent(new Event('fd-close'));
     views.sender?.remove();
     views.sender = null;
     senderTarget = target;
