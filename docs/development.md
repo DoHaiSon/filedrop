@@ -7,6 +7,7 @@ npm install
 npm run dev            # local dev server
 npm test               # unit and UI tests
 npm run test:e2e       # real WebRTC transfers between two Node peers over a local relay
+SIM_LOSS=0.09 npx vitest run test/sim   # rough lossy-relay simulation: one connection vs four
 npm run build          # production build in dist/
 npm run build:preview  # preview build with a simulated connection, in dist-preview/
 ```

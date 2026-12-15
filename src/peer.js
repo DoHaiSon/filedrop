@@ -78,6 +78,7 @@ export function relayOptions(url = import.meta.env?.VITE_RELAY_URL || DEFAULT_RE
 
 
 import { connectionRoute } from './peer-route.js';
+import { attachLane } from './transfer.js';
 import { noteTransfer } from './diag.js';
 import { track } from './diag.js';
 export { connectionRoute };
@@ -107,6 +108,10 @@ export function wrapConnection(conn) {
     if (s === 'disconnected') { if (!lostTimer) lostTimer = setTimeout(fireClose, 10000); }
     else { clearTimeout(lostTimer); lostTimer = null; if (s === 'failed' || s === 'closed') fireClose(); }
   });
+  // Hold messages that arrive before anyone listens (a lane waits for its session).
+  const early = [];
+  let onMsg = null;
+  dc.addEventListener('message', (e) => { if (onMsg) onMsg(e.data); else if (early.length < 4096) early.push(e.data); });
   let mms = pc?.sctp?.maxMessageSize;
   if (!mms) mms = 64 * 1024; // unknown: stay conservative
   return {
@@ -116,7 +121,7 @@ export function wrapConnection(conn) {
     maxMessageSize: mms,
     report(x) { noteTransfer(pc?.__fdDiag, x); },
     send(u8) { dc.send(u8); },
-    onMessage(cb) { dc.addEventListener('message', (e) => cb(e.data)); },
+    onMessage(cb) { onMsg = cb; for (const d of early.splice(0)) cb(d); },
     onClose(cb) { closeCbs.push(cb); },
     drained() {
       return new Promise((resolve) => {
@@ -158,6 +163,12 @@ export function startReceiver(sessionId, { onChannel, onStatus, PeerClass = Peer
   });
   peer.on('error', (e) => onStatus?.('error', e));
   peer.on('connection', (conn) => {
+    const lane = conn.metadata?.lane;
+    if (typeof lane === 'string') {
+      // An extra connection for a sender that is already here (see attachLane).
+      whenOpen(conn).then((c) => attachLane(lane, wrapConnection(c))).catch(() => conn.close());
+      return;
+    }
     track(conn.peerConnection, 'receiver');
     whenOpen(conn).then((c) => onChannel(wrapConnection(c), c.peer)).catch(() => conn.close());
   });
@@ -196,6 +207,25 @@ function connectNow(sessionId, { PeerClass = Peer, options = relayOptions(), tim
         const ch = wrapConnection(c);
         const close = ch.close;
         ch.close = () => { close(); peer.destroy(); };
+        // Extra connections over a slow relay: signaling is needed again for a moment.
+        let online = null;
+        let idle = null;
+        ch.openLane = (token) => {
+          if (peer.destroyed) return Promise.reject(new Error('closed'));
+          clearTimeout(idle);
+          if (!online) {
+            online = peer.disconnected
+              ? new Promise((res, rej) => { peer.once('open', res); setTimeout(() => rej(new Error('signaling')), 10000); peer.reconnect(); })
+              : Promise.resolve();
+          }
+          return online.then(() => {
+            const lc = peer.connect(receiverRelayId(sessionId), { reliable: true, serialization: 'raw', metadata: { lane: token } });
+            return whenOpen(lc, 20000).then(wrapConnection);
+          }).finally(() => {
+            clearTimeout(idle);
+            idle = setTimeout(() => { online = null; if (!peer.destroyed) peer.disconnect(); }, 5000);
+          });
+        };
         resolve({ channel: ch, peer });
       }).catch(fail);
     });

@@ -4,7 +4,7 @@
 import * as real from './peer.js';
 
 export const net = { startReceiver: real.startReceiver, connectSender: real.connectSender, receiverKeys: real.receiverKeys };
-export const DEMO = typeof location !== 'undefined' && (new URLSearchParams(location.search).has('demo') || import.meta.env.VITE_FLOW_PREVIEW === '1');
+export const DEMO = typeof location !== 'undefined' && (new URLSearchParams(location.search).has('demo') || import.meta.env.VITE_FLOW_PREVIEW === '1' || import.meta.env.VITE_DEMO === '1');
 
 export async function useDemoNet() {
   Object.assign(net, await import('./preview/peer-mock.js'));

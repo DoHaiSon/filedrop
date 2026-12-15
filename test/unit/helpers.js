@@ -11,15 +11,15 @@ export function channelPair({ maxMessageSize = 64 * 1024, faultAtoB, faultBtoA }
       this.sent++;
       let out = new Uint8Array(u8); // copy, like a real channel
       if (fault) { out = fault(out); if (!out) return; }
-      setTimeout(() => { if (!other.closed) other.msgCb?.(out.buffer); }, 0);
+      setTimeout(() => { if (other.closed) return; if (other.msgCb) other.msgCb(out.buffer); else other.msgs.push(out.buffer); }, 0);
     },
-    onMessage(cb) { self.msgCb = cb; },
+    onMessage(cb) { self.msgCb = cb; for (const m of self.msgs.splice(0)) cb(m); },
     onClose(cb) { self.closeCbs.push(cb); },
     drained: () => Promise.resolve(),
     close() {
       if (self.closed) return;
       self.closed = true; other.closed = true;
-      setTimeout(() => { for (const f of other.closeCbs) f(); }, 0);
+      setTimeout(() => { for (const f of [...self.closeCbs, ...other.closeCbs]) f(); }, 0);
     },
   });
   return [make(a, b, faultAtoB), make(b, a, faultBtoA)];

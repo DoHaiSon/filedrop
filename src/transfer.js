@@ -9,8 +9,10 @@ import {
   encodeHeader, decodeHeader, chunkSizeFor, chunkCount, chunkLength,
 } from './framing.js';
 
+const MAX_LANES_DEFAULT = 3;
 export const DEFAULTS = {
   windowBytes: 16 * 1024 * 1024, // unacknowledged bytes in flight
+  lanes: MAX_LANES_DEFAULT, // extra connections a sender may open over a relay
   resendMs: 5000, // probe with the oldest unacknowledged chunk when acks stall this long
   helloTimeoutMs: 20000,
   doneTimeoutMs: 120000,
@@ -55,6 +57,24 @@ export function cleanName(name) {
   return s;
 }
 
+// Extra lanes: over a slow relay that loses packets, one WebRTC connection waits for every
+// lost packet and slows itself down each time. The sender then opens a few more connections
+// to the same receiver and spreads the file chunks over all of them. A lane only ever
+// carries chunks sealed with the session's keys, so a lane cannot inject anything.
+export const MAX_LANES = MAX_LANES_DEFAULT; // extra connections besides the main one
+const laneOwners = new Map(); // token -> receiving session
+
+export async function attachLane(token, ch) {
+  const t0 = now();
+  let s = laneOwners.get(token);
+  while (!s && now() - t0 < 8000) { await sleep(200); s = laneOwners.get(token); }
+  if (!s || s.closed || s.lanes.length >= MAX_LANES) { try { ch.close(); } catch { /* ignore */ } return false; }
+  s.addLane(ch);
+  return true;
+}
+
+const randomToken = () => toB64url(crypto.getRandomValues(new Uint8Array(16)));
+
 // Shared base: handshake, control messages, ordered processing of incoming frames.
 class Session extends Emitter {
   constructor(channel, role, identity, name, opts) {
@@ -71,6 +91,7 @@ class Session extends Emitter {
     this.recvSeq = 0;
     this._queue = Promise.resolve();
     this._helloWaiter = null;
+    this.lanes = [];
     // The header's speed meter counts this device's own traffic (not a simulated peer's).
     this._meter = this.opts.meter !== false;
     if (this._meter) {
@@ -159,6 +180,52 @@ class Session extends Emitter {
     while (!this.closed && this.ch.bufferedAmount > this.opts.bufferHigh) await this.ch.drained();
   }
 
+  // A lane carries file chunks only. Anything else on it is ignored.
+  addLane(ch) {
+    if (this.closed) { try { ch.close(); } catch { /* ignore */ } return; }
+    let lane = ch;
+    if (this._meter) {
+      const send = ch.send.bind(ch);
+      lane = Object.create(ch, { send: { value: (u8) => { countBytes('up', u8.byteLength); return send(u8); } } });
+    }
+    ch.onMessage((data) => {
+      this.lastHeard = now();
+      const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
+      if (this._meter) countBytes('down', u8.byteLength);
+      let f;
+      try { f = decodeHeader(u8); } catch { return; }
+      if (f.type !== T_DATA || !this.keys) return;
+      this._queue = this._queue.then(() => (this.closed ? null : this.onData(f))).catch((e) => this.fail(e));
+    });
+    ch.onClose(() => this._dropLane(lane));
+    this.lanes.push(lane);
+    this.emit('lanes', { count: this.lanes.length });
+  }
+
+  // A lane that closed or failed: stop using it and send again what it still held.
+  _dropLane(lane) {
+    if (!this.lanes.includes(lane)) return;
+    this.lanes = this.lanes.filter((x) => x !== lane);
+    try { lane.close(); } catch { /* ignore */ }
+    const st = this.active;
+    if (st?.via) for (const [c, via] of st.via) if (via === lane && c >= st.acked) st.nack.add(c);
+    this._signal?.();
+  }
+
+  // Bytes waiting to leave on every connection together.
+  get buffered() { return this.lanes.reduce((n, l) => n + (l.bufferedAmount || 0), this.ch.bufferedAmount); }
+
+  // The connection with the least waiting, once it has room.
+  async _pick() {
+    for (;;) {
+      if (this.closed) return this.ch;
+      let best = this.ch;
+      for (const l of this.lanes) if (l.bufferedAmount < best.bufferedAmount) best = l;
+      if (best.bufferedAmount <= this.opts.bufferHigh) return best;
+      await best.drained();
+    }
+  }
+
   fail(err) {
     if (this.closed) return;
     this.emit('error', err);
@@ -191,6 +258,7 @@ class Session extends Emitter {
   close() {
     if (this.closed) return;
     try { this.ch.close(); } catch { /* ignore */ }
+    for (const l of this.lanes) { try { l.close(); } catch { /* ignore */ } }
     this._closed('local');
   }
 
@@ -198,6 +266,8 @@ class Session extends Emitter {
     if (this.closed) return;
     this.closed = true;
     clearInterval(this._beat);
+    if (this.laneToken) laneOwners.delete(this.laneToken);
+    for (const l of this.lanes) { try { l.close(); } catch { /* ignore */ } }
     this.onClosed?.();
     this.emit('closed', { by });
   }
@@ -251,6 +321,18 @@ export class SenderSession extends Session {
 
   onData() { /* the receiver never sends file data */ }
 
+  // Over a relay: ask for extra connections once per session (see MAX_LANES).
+  _openLanes() {
+    if (this._lanesAsked || !this.ch.openLane || !this.opts.lanes) return;
+    this._lanesAsked = true;
+    const token = randomToken();
+    this.sendCtrl({ t: 'lanes', token }).then(() => {
+      for (let k = 0; k < Math.min(MAX_LANES, this.opts.lanes); k++) {
+        this.ch.openLane(token).then((ch) => this.addLane(ch)).catch(() => {});
+      }
+    }).catch(() => {});
+  }
+
   onClosed() { this._signal(); for (const w of this.batchWaiters.values()) w(false); this.active?.done?.({ ok: false, reason: 'closed' }); }
 
   // files: array of File/Blob with name. Resolves { accepted, files: [...] } or throws.
@@ -265,7 +347,7 @@ export class SenderSession extends Session {
       // seconds to arrive whole and progress moves in jumps. Smaller chunks there make the
       // first bytes show sooner and the progress smooth, at no cost in speed.
       const route = this.ch.route ? await Promise.race([this.ch.route(), sleep(300).then(() => null)]).catch(() => null) : null;
-      if (route === 'relay') cs = Math.min(cs, RELAY_CHUNK);
+      if (route === 'relay') { cs = Math.min(cs, RELAY_CHUNK); this._openLanes(); }
       const batch = this.nextBatch++;
       const list = files.map((f) => ({ i: this.nextFile++, name: cleanName(f.name), size: f.size, type: String(f.type || '').slice(0, 100), cs }));
       const total = list.reduce((n, f) => n + f.size, 0);
@@ -298,10 +380,10 @@ export class SenderSession extends Session {
     const { i, cs, size } = meta;
     const n = chunkCount(size, cs);
     const windowChunks = Math.max(1, Math.floor(this.opts.windowBytes / cs));
-    const st = { i, n, acked: 0, nack: new Set(), done: null };
+    const st = { i, n, acked: 0, nack: new Set(), done: null, via: new Map() };
     const doneP = new Promise((r) => { st.done = r; });
     st.onAck = () => {
-      for (const c of sentBytes.keys()) if (c < st.acked) sentBytes.delete(c);
+      for (const c of sentBytes.keys()) if (c < st.acked) { sentBytes.delete(c); st.via.delete(c); }
       this.emit('progress', { file: meta, bytes: Math.min(size, st.acked * cs), batchBytes: base + Math.min(size, st.acked * cs), batchTotal: total });
     };
     this.active = st;
@@ -355,13 +437,13 @@ export class SenderSession extends Session {
       const t0 = now();
       const frame = await sealFrame(this.keys.sendKey, T_DATA, i, c, c + 1, data);
       const t1 = now();
-      await this.waitBuffer();
+      const out = await this._pick();
       this.stats.sealMs += t1 - t0;
       this.stats.waitMs += now() - t1;
       this.stats.chunks++;
       if (this.closed) return;
       if (this.stats.firstMs == null && this._acceptedAt) this.stats.firstMs = Math.round(now() - this._acceptedAt);
-      this.ch.send(frame);
+      try { out.send(frame); st.via.set(c, out); } catch (e) { if (out === this.ch) throw e; st.nack.add(c); this._dropLane(out); }
     };
     let next = 0;
     let lastAcked = 0;
@@ -372,7 +454,7 @@ export class SenderSession extends Session {
       if (!this.ch.report || (!force && now() - lastReport < 2000)) return;
       lastReport = now();
       const secs = Math.max(0.001, (now() - began) / 1000);
-      this.ch.report({ ...this.stats, cs, resends: this.resends, mbps: Math.round((Math.min(size, st.acked * cs) * 8) / secs / 1e5) / 10 });
+      this.ch.report({ ...this.stats, cs, lanes: this.lanes.length, resends: this.resends, mbps: Math.round((Math.min(size, st.acked * cs) * 8) / secs / 1e5) / 10 });
     };
     while (st.acked < n) {
       report(false);
@@ -390,7 +472,7 @@ export class SenderSession extends Session {
       }
       if (st.acked >= n) break;
       if (st.acked !== lastAcked) { lastAcked = st.acked; lastMove = now(); }
-      else if (now() - lastMove > this.opts.resendMs && this.ch.bufferedAmount < cs) {
+      else if (now() - lastMove > this.opts.resendMs && this.buffered < cs) {
         // The data channel is reliable, so a slow network is not a lost chunk. Resending
         // the whole window here would only pile duplicates onto a slow relay. Send the
         // oldest chunk again: the receiver answers it with an acknowledgement, which
@@ -434,6 +516,11 @@ export class ReceiverSession extends Session {
 
   async onCtrl(m) {
     if (m.t === 'offer') return this._offer(m);
+    if (m.t === 'lanes' && typeof m.token === 'string' && m.token.length <= 64 && !this.laneToken) {
+      this.laneToken = m.token;
+      laneOwners.set(m.token, this);
+      return;
+    }
     if (m.t === 'end') {
       const st = this.files.get(m.i);
       if (!st || typeof m.sha256 !== 'string') return;
@@ -505,7 +592,9 @@ export class ReceiverSession extends Session {
     if (pt.length !== chunkLength(st.meta.size, st.meta.cs, c)) { this._nack(st, [c], true); return; }
     if (st.finished || c < st.expected || st.pending.has(c)) return;
     st.pending.set(c, pt);
-    if (c > st.expected) {
+    // With extra lanes, chunks arrive out of order as a matter of course: every channel
+    // is reliable, and a lane that dies is resent by the sender, so a gap is no loss.
+    if (c > st.expected && !this.lanes.length) {
       const missing = [];
       for (let k = st.expected; k < c && missing.length < 64; k++) if (!st.pending.has(k)) missing.push(k);
       this._nack(st, missing, false);

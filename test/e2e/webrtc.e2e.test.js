@@ -91,6 +91,28 @@ describe('end to end over WebRTC', () => {
     await expect(senderPage(fake)).rejects.toMatchObject({ code: 'keyMismatch' });
   }, 30000);
 
+  it('over a relay, opens extra lanes and spreads the file across them', async () => {
+    const rx = await receiverPage();
+    const t = parseReceiverLink(rx.link);
+    const { channel } = await connectSender(t.sessionId, { options, timeoutMs: 15000 });
+    channel.route = async () => 'relay'; // pretend the path goes through a relay
+    const s = new SenderSession(channel, { identity: await createIdentity(), expectedKeyHash: t.keyHash, name: 'Lanes' });
+    cleanup.push(() => s.close());
+    await s.start();
+    const f = randomBlob(16 * 1024 * 1024 + 5, 'lanes.bin');
+    await s.sendBatch([f.file]);
+    const got = rx.received.find((r) => r.meta.name === 'lanes.bin');
+    expect(sameBytes(got.m.bytes(), f.bytes)).toBe(true);
+    // Lanes open in the background: wait for them, then send again through them.
+    for (let k = 0; k < 100 && s.lanes.length < 3; k++) await new Promise((r) => setTimeout(r, 100));
+    expect(s.lanes.length).toBe(3);
+    const g = randomBlob(8 * 1024 * 1024 + 1, 'lanes2.bin');
+    await s.sendBatch([g.file]);
+    const got2 = rx.received.find((r) => r.meta.name === 'lanes2.bin');
+    expect(sameBytes(got2.m.bytes(), g.bytes)).toBe(true);
+    expect(rx.sessions[0].lanes.length).toBe(3);
+  }, 60000);
+
   it('a rejected batch delivers nothing', async () => {
     const rx = await receiverPage({ decide: () => false });
     const s = await senderPage(rx.link);
