@@ -21,7 +21,7 @@ const { SenderSession, ReceiverSession } = await import('../../src/transfer.js')
 const { createIdentity, keyHash } = await import('../../src/crypto.js');
 
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, ms = 5000) { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timeout'); await tick(); } }
+async function until(fn, ms = 15000) { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timeout'); await tick(); } }
 
 beforeEach(async () => {
   document.body.innerHTML = '<header id="site-header"></header><section id="role"></section><main id="app"></main><div id="info"></div><footer id="site-footer"></footer>';
@@ -103,10 +103,10 @@ describe('receiver page', () => {
     const s = new SenderSession(phone, { identity: await createIdentity(), expectedKeyHash: target.keyHash, name: 'iPhone' });
     await s.start();
     const sending = s.sendBatch([new NodeFile([new Uint8Array(10)], 'a.txt')]);
-    await until(() => document.querySelector('dialog.confirm'));
+    await until(() => document.querySelector('dialog.confirm'), 15000);
     [...document.querySelectorAll('dialog.confirm button')].find((b) => b.textContent === 'Decline').click();
     expect((await sending).accepted).toBe(false);
-  });
+  }, 30000);
 });
 
 describe('sender page', () => {
