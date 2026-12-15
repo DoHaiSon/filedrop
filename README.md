@@ -7,7 +7,6 @@
 <p align="center">
   Scan a QR code, send files straight from one browser to another.<br>
   <a href="https://dohaison.github.io/filedrop/"><b>Open File Drop</b></a> ·
-  <a href="https://dohaison.github.io/filedrop/?demo">Try the demo</a> ·
   <a href="https://dohaison.github.io/filedrop/how.html">How it works</a> ·
   <a href="https://dohaison.github.io/filedrop/how.html#security">Security</a> ·
   <a href="https://dohaison.github.io/filedrop/about.html">About</a>
@@ -19,7 +18,6 @@
   <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue?style=flat-square"></a>
   <img alt="WebRTC" src="https://img.shields.io/badge/WebRTC-PeerJS-333333?style=flat-square&logo=webrtc&logoColor=white">
   <img alt="AES-256-GCM" src="https://img.shields.io/badge/E2E-AES--256--GCM-15803d?style=flat-square">
-  <img alt="9 languages" src="https://img.shields.io/badge/languages-9-ea580c?style=flat-square">
 </p>
 
 <p align="center">
@@ -32,7 +30,7 @@
 - 🔒 **End-to-end encrypted:** fresh keys every session and a 6-digit code to compare.
 - ♾️ **No account, no upload, no size limit.**
 - 👥 **Many senders at once** to one QR code.
-- 🌐 **9 languages**, light and dark mode, phones and computers.
+- 🌐 **Many languages**, light and dark mode, phones and computers.
 
 ## Use it
 
