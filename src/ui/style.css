@@ -294,6 +294,7 @@ dialog .files { overflow-y: auto; max-height: 34vh; border: 1px solid var(--bord
   .hero .lead { font-size: 1rem; }
   .card { padding: 18px; }
   .linkrow { flex-direction: column; }
+  .linkrow input.link { flex: none; width: 100%; }
   .linkrow .btn { width: 100%; }
   .steps, .features { grid-template-columns: 1fr; }
   .section { padding: 48px 0; }
