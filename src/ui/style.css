@@ -475,8 +475,10 @@ dialog.confirm::backdrop { background: rgba(8, 10, 16, .4); -webkit-backdrop-fil
 #site-footer { border-top: 0; }
 #site-footer > .foot { max-width: 1080px; padding-top: 14px; padding-bottom: 14px; border-top: 1px solid var(--border-strong); }
 
-@media (max-width: 960px) {
+@media (max-width: 760px) {
   .workspace { grid-template-columns: 1fr; }
+  /* One column: once a device connects, its progress comes before the QR code. */
+  .workspace:has(.senders > *) > .stack { order: -1; }
 }
 @media (max-width: 640px) {
   #site-header { padding: 6px 0 0; }
