@@ -237,3 +237,19 @@ describe('pages about the app', () => {
     }
   });
 });
+
+describe('theme toggle', () => {
+  it('switches light/dark in place and remembers the choice', () => {
+    const btn = document.querySelector('#site-header .theme-toggle');
+    expect(btn).not.toBe(null);
+    const before = document.documentElement.dataset.theme || 'light';
+    btn.click();
+    const after = document.documentElement.dataset.theme;
+    expect(after).not.toBe(before === 'dark' ? 'dark' : undefined);
+    expect(['light', 'dark']).toContain(after);
+    expect(localStorage.getItem('file-drop.theme')).toBe(after);
+    btn.click();
+    expect(document.documentElement.dataset.theme).not.toBe(after);
+    expect(btn.getAttribute('aria-label')).toMatch(/Switch to|切换|ライト|ダーク|모드|Chuyển/);
+  });
+});

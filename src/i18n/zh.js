@@ -88,6 +88,8 @@ export default {
   'speed.none': '传输时测量',
   'speed.label': '网络速度',
   'footer.top': '回到顶部',
+  'theme.toLight': '切换到浅色模式',
+  'theme.toDark': '切换到深色模式',
   'footer.source': '源代码',
   'footer.disclaimer': '免责声明：File Drop 按“原样”提供，不附带任何形式的保证。您需对自己发送和接收的文件及其合法使用负责。对于因使用本应用而产生的任何损失、损害或滥用，作者概不负责。',
   'speed.test': '通过一次简短的下载测试测得',

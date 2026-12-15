@@ -88,6 +88,8 @@ export default {
   'speed.none': '전송 중에 측정됩니다',
   'speed.label': '네트워크 속도',
   'footer.top': '맨 위로',
+  'theme.toLight': '라이트 모드로 전환',
+  'theme.toDark': '다크 모드로 전환',
   'footer.source': '소스 코드',
   'footer.disclaimer': '면책 조항: File Drop은 어떠한 보증도 없이 “있는 그대로” 제공됩니다. 주고받는 파일과 그 파일의 적법한 사용에 대한 책임은 사용자에게 있습니다. 작성자는 이 앱의 사용으로 발생하는 손실, 손해 또는 오용에 대해 책임지지 않습니다.',
   'speed.test': '짧은 다운로드 테스트로 측정',

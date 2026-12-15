@@ -88,6 +88,8 @@ export default {
   'speed.none': 'Se mide durante una transferencia',
   'speed.label': 'Velocidad de red',
   'footer.top': 'Volver arriba',
+  'theme.toLight': 'Cambiar a modo claro',
+  'theme.toDark': 'Cambiar a modo oscuro',
   'footer.source': 'Código fuente',
   'footer.disclaimer': 'Aviso legal: File Drop se ofrece «tal cual», sin garantía de ningún tipo. Usted es responsable de los archivos que envía y recibe y de usarlos conforme a la ley. El autor no se hace responsable de ninguna pérdida, daño o uso indebido derivado de su uso.',
   'speed.test': 'Medida con una breve prueba de descarga',

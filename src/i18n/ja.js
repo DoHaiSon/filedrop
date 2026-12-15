@@ -88,6 +88,8 @@ export default {
   'speed.none': '転送中に計測されます',
   'speed.label': 'ネットワーク速度',
   'footer.top': 'ページの先頭へ',
+  'theme.toLight': 'ライトモードに切り替え',
+  'theme.toDark': 'ダークモードに切り替え',
   'footer.source': 'ソースコード',
   'footer.disclaimer': '免責事項：File Drop は「現状のまま」提供され、いかなる保証もありません。送受信するファイルとその適法な利用については利用者が責任を負います。本アプリの利用により生じた損失、損害、不正利用について、作者は一切の責任を負いません。',
   'speed.test': '短いダウンロードテストで計測',

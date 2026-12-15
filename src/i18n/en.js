@@ -153,6 +153,8 @@ export default {
   'speed.est': 'Estimated by WebRTC while connected',
   'speed.none': 'Measured once connected to the other device',
   'speed.label': 'Network speed',
+  'theme.toLight': 'Switch to light mode',
+  'theme.toDark': 'Switch to dark mode',
   'footer.source': 'Source code',
   'footer.disclaimer': 'Disclaimer: File Drop is provided “as is”, without warranty of any kind. You are responsible for the files you send and receive and for using them lawfully. The author is not liable for any loss, damage or misuse arising from its use.',
   'speed.test': 'Measured by a short download test',

@@ -153,6 +153,8 @@ export default {
   'speed.est': 'WebRTC ước tính khi đã kết nối',
   'speed.none': 'Đo được khi đã kết nối với thiết bị kia',
   'speed.label': 'Tốc độ mạng',
+  'theme.toLight': 'Chuyển sang giao diện sáng',
+  'theme.toDark': 'Chuyển sang giao diện tối',
   'footer.source': 'Mã nguồn',
   'footer.disclaimer': 'Miễn trừ trách nhiệm: File Drop được cung cấp “nguyên trạng”, không kèm bất kỳ bảo đảm nào. Bạn chịu trách nhiệm về các file mình gửi và nhận, và về việc sử dụng chúng đúng pháp luật. Tác giả không chịu trách nhiệm cho bất kỳ mất mát, thiệt hại hay việc sử dụng sai mục đích nào phát sinh từ việc dùng ứng dụng.',
   'speed.test': 'Đo bằng một lần tải thử ngắn',

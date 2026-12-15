@@ -88,6 +88,8 @@ export default {
   'speed.none': 'Wird während einer Übertragung gemessen',
   'speed.label': 'Netzwerkgeschwindigkeit',
   'footer.top': 'Nach oben',
+  'theme.toLight': 'Zum hellen Modus wechseln',
+  'theme.toDark': 'Zum dunklen Modus wechseln',
   'footer.source': 'Quellcode',
   'footer.disclaimer': 'Haftungsausschluss: File Drop wird „wie besehen“ und ohne jede Gewährleistung bereitgestellt. Sie sind für die Dateien verantwortlich, die Sie senden und empfangen, und für deren rechtmäßige Nutzung. Der Autor haftet nicht für Verluste, Schäden oder Missbrauch, die aus der Nutzung entstehen.',
   'speed.test': 'Mit einem kurzen Download-Test gemessen',

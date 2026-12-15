@@ -1,5 +1,6 @@
 // The page around the app: header, the Receive/Send chooser, the sections about the app, footer.
-import { LANGUAGES, currentLang, setLang, onLangChange, t } from '../i18n/index.js';
+import { LANGUAGES, currentLang, setLang, onLangChange, t, bind } from '../i18n/index.js';
+import { currentTheme, toggleTheme, onThemeChange } from '../theme.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { onSpeed, formatBps, measureDownload } from '../speed.js';
@@ -31,6 +32,20 @@ function langSelect(id) {
 }
 
 // Upload and download speed in the header; see src/speed.js for what is measured.
+// Light/dark toggle: shows the sun in dark mode (tap for light) and the moon in light mode.
+function themeToggle() {
+  const btn = h('button', { class: 'theme-toggle', type: 'button' });
+  const draw = (t) => {
+    btn.replaceChildren(icon(t === 'dark' ? 'sun' : 'moon', 18));
+    bind(btn, t === 'dark' ? 'theme.toLight' : 'theme.toDark', {}, 'aria-label');
+    bind(btn, t === 'dark' ? 'theme.toLight' : 'theme.toDark', {}, 'title');
+  };
+  btn.addEventListener('click', toggleTheme);
+  onThemeChange(draw);
+  draw(currentTheme());
+  return btn;
+}
+
 function speedMeter() {
   const row = (dir) => {
     const val = h('span', { class: 'sp-val', text: '—' });
@@ -64,6 +79,7 @@ export function buildShell(page = 'home') {
     h('nav', { class: 'mainnav' },
       PAGES.map(([id, href, key]) => h('a', { href, class: 'navlink' + (id === page ? ' active' : ''), 'aria-current': id === page ? 'page' : null, t: key }))),
     speedMeter(),
+    themeToggle(),
     langSelect('lang-top'),
   ));
 
