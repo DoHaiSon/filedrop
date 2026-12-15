@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+// Drives the real receiver and sender pages in jsdom. The relay is replaced by an
+// in-memory channel; everything else (keys, protocol, DOM) is the real code.
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { channelPair } from '../unit/helpers.js';
+import { File as NodeFile } from 'node:buffer'; // jsdom's File has no arrayBuffer()
+
+const hooks = vi.hoisted(() => ({ onChannel: null, sessionId: null, connect: null }));
+vi.mock('../../src/peer.js', () => ({
+  startReceiver: (sessionId, { onChannel, onStatus }) => { hooks.onChannel = onChannel; hooks.sessionId = sessionId; setTimeout(() => onStatus('online'), 0); return { stop() {} }; },
+  connectSender: (sessionId) => hooks.connect(sessionId),
+  receiverKeys: async () => (await import('../../src/crypto.js')).createIdentity(),
+}));
+
+const { runReceiver } = await import('../../src/ui/receiver.js');
+const { buildShell } = await import('../../src/ui/site.js');
+const { setLang } = await import('../../src/i18n/index.js');
+const { runSender } = await import('../../src/ui/sender.js');
+const { parseReceiverLink } = await import('../../src/id.js');
+const { SenderSession, ReceiverSession } = await import('../../src/transfer.js');
+const { createIdentity, keyHash } = await import('../../src/crypto.js');
+
+const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, ms = 5000) { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timeout'); await tick(); } }
+
+beforeEach(async () => {
+  document.body.innerHTML = '<header id="site-header"></header><section id="role"></section><main id="app"></main><div id="info"></div><footer id="site-footer"></footer>';
+  await setLang('en');
+  buildShell();
+  HTMLDialogElement.prototype.showModal ||= function () { this.open = true; };
+  HTMLDialogElement.prototype.close ||= function () { this.open = false; };
+  URL.createObjectURL ||= () => 'blob:test';
+  HTMLAnchorElement.prototype.click = () => {};
+});
+
+describe('receiver page', () => {
+  it('shows role, QR, link with copy button, then confirms and receives a batch', async () => {
+    const root = document.getElementById('app');
+    await runReceiver(root);
+    expect(document.documentElement.dataset.role).toBe('receiver');
+    expect(document.title).toBe('⬇ Receive files · File Drop');
+    expect(document.querySelector('#role .mode.active').textContent).toContain('Receive');
+    expect(document.querySelector('#role .mode.active').getAttribute('href')).toBe('#');
+    expect(root.querySelector('.qr svg')).not.toBeNull();
+    const link = root.querySelector('input.link').value;
+    const target = parseReceiverLink(link);
+    expect(target.sessionId).toBe(hooks.sessionId);
+    expect([...root.querySelectorAll('button')].some((b) => b.textContent === 'Copy link')).toBe(true);
+    await until(() => root.querySelector('.status').textContent.includes('Ready to receive'));
+
+    // a phone connects
+    const [phone, page] = channelPair();
+    hooks.onChannel(page);
+    const s = new SenderSession(phone, { identity: await createIdentity(), expectedKeyHash: target.keyHash, name: 'Chrome · Android' });
+    const code = await s.start();
+    await until(() => root.querySelector('.sender h3').textContent === 'Chrome · Android');
+    expect(root.querySelector('.sender .code').textContent.replace(' ', '')).toBe(code);
+
+    const sending = s.sendBatch([new NodeFile([new Uint8Array(5000)], 'báo cáo.pdf')]);
+    await until(() => document.querySelector('dialog.confirm'));
+    const dlg = document.querySelector('dialog.confirm');
+    expect(dlg.textContent).toContain('Receive files from “Chrome · Android”?');
+    expect(dlg.textContent).toContain('báo cáo.pdf');
+    expect(dlg.textContent).not.toMatch(/null|undefined/);
+    expect(dlg.querySelector('.code').textContent.replace(' ', '')).toBe(code);
+    [...dlg.querySelectorAll('button')].find((b) => b.textContent === 'Receive').click();
+    const res = await sending;
+    expect(res.accepted).toBe(true);
+    await until(() => root.querySelector('.sender .files li.ok'));
+    expect(root.querySelector('.sender .files li.ok').textContent).toContain('báo cáo.pdf');
+  });
+
+  it('a rejected batch shows on the sender card', async () => {
+    const root = document.getElementById('app');
+    await runReceiver(root);
+    const target = parseReceiverLink(root.querySelector('input.link').value);
+    const [phone, page] = channelPair();
+    hooks.onChannel(page);
+    const s = new SenderSession(phone, { identity: await createIdentity(), expectedKeyHash: target.keyHash, name: 'iPhone' });
+    await s.start();
+    const sending = s.sendBatch([new NodeFile([new Uint8Array(10)], 'a.txt')]);
+    await until(() => document.querySelector('dialog.confirm'));
+    [...document.querySelectorAll('dialog.confirm button')].find((b) => b.textContent === 'Decline').click();
+    expect((await sending).accepted).toBe(false);
+  });
+});
+
+describe('sender page', () => {
+  it('without a link asks for one and rejects a bad link', async () => {
+    const root = document.getElementById('app');
+    runSender(root, null);
+    expect(document.documentElement.dataset.role).toBe('sender');
+    expect(document.querySelector('#role .mode.active').textContent).toContain('Send');
+    expect(document.querySelector('#role .mode:not(.active)').getAttribute('href')).toBe('#');
+    expect(document.title).toBe('⬆ Send files · File Drop');
+    const input = root.querySelector('input.link');
+    input.value = 'https://example.com/khong-phai-link';
+    root.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(root.querySelector('.warn').hidden).toBe(false);
+  });
+
+  it('connects, shows the code and sends chosen files', async () => {
+    const rid = await createIdentity();
+    let receiver;
+    const got = [];
+    hooks.connect = async () => {
+      const [mine, theirs] = channelPair();
+      receiver = new ReceiverSession(theirs, { identity: rid, name: 'Chrome · Mac' });
+      receiver.on('offer', (o) => receiver.accept(o.batch, (m) => ({ write: async (u8) => got.push(u8.length), close: async () => ({}) })));
+      receiver.start();
+      return { channel: mine };
+    };
+    const root = document.getElementById('app');
+    runSender(root, { sessionId: 'AAAAAAAAAAAAAAAAAAAAAA', keyHash: await keyHash(rid.pub) });
+    await until(() => root.querySelector('.codebox:not([hidden]) .code'));
+    expect(root.querySelector('.codebox .code').textContent.replace(' ', '')).toBe(receiver.code);
+    expect(root.querySelector('.status').textContent).toContain('Chrome · Mac');
+    const input = root.querySelector('input[type=file]');
+    Object.defineProperty(input, 'files', { value: [new NodeFile([new Uint8Array(3000)], 'x.bin')], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    const btn = [...root.querySelectorAll('button')].find((b) => b.textContent.startsWith('Send 1 file'));
+    btn.click();
+    await until(() => root.querySelector('.status:last-of-type') && /Sent 1 file/.test(root.textContent));
+    expect(got.reduce((a, b) => a + b, 0)).toBe(3000);
+  });
+
+  it('a link whose key does not match stops with a warning', async () => {
+    hooks.connect = async () => {
+      const [mine, theirs] = channelPair();
+      const r = new ReceiverSession(theirs, { identity: await createIdentity(), name: 'Impostor' });
+      r.start().catch(() => {});
+      return { channel: mine };
+    };
+    const root = document.getElementById('app');
+    runSender(root, { sessionId: 'AAAAAAAAAAAAAAAAAAAAAA', keyHash: new Uint8Array(16) });
+    await until(() => root.querySelector('.status[data-state="bad"]'));
+    expect(root.querySelector('.status').textContent).toContain("doesn't match the QR code");
+  });
+});
+
+describe('languages', () => {
+  it('switching language updates the page in place and keeps the session', async () => {
+    const root = document.getElementById('app');
+    await runReceiver(root);
+    const link = root.querySelector('input.link').value;
+    await until(() => root.querySelector('.status').textContent.includes('Ready to receive'));
+    const sel = document.getElementById('lang-top');
+    sel.value = 'vi';
+    sel.dispatchEvent(new Event('change'));
+    await until(() => document.documentElement.lang === 'vi');
+    expect(root.querySelector('.status').textContent).toContain('Sẵn sàng nhận');
+    expect(document.querySelector('#role .mode.active').textContent).toContain('Nhận file về thiết bị này');
+    expect(document.title).toBe('⬇ Nhận file · File Drop');
+    expect(document.getElementById('lang-foot').value).toBe('vi');
+    expect(document.querySelector('#site-footer a[rel~=author]').getAttribute('href')).toBe('https://dohaison.github.io/');
+    expect(document.getElementById('site-footer').textContent).toContain('Tác giả: Do Hai Son');
+    expect(root.querySelector('input.link').value).toBe(link);
+    expect(document.getElementById('faq').textContent).toContain('Hỏi đáp');
+    await setLang('ja');
+    expect(document.querySelector('#role .mode-label').textContent).toBe('このデバイスで何をしますか？');
+    await setLang('en');
+  });
+});
+
+describe('first-visit guide', () => {
+  it('shows once, and not again after Got it', async () => {
+    localStorage.clear();
+    const { setRole } = await import('../../src/ui/site.js');
+    setRole('receiver');
+    expect(document.querySelector('.tour')).not.toBeNull();
+    expect(document.querySelector('.tour-pointer')).not.toBeNull();
+    [...document.querySelectorAll('.tour button')].find((b) => b.textContent === 'Got it').click();
+    expect(document.querySelector('.tour')).toBeNull();
+    setRole('sender');
+    expect(document.querySelector('.tour')).toBeNull();
+  });
+});
+
+describe('header speed meter', () => {
+  it('shows download and upload readings', () => {
+    const box = document.querySelector('#site-header .speed');
+    expect(box).not.toBeNull();
+    expect(box.querySelectorAll('.sp').length).toBe(2);
+    expect(box.querySelector('.sp-down').title).toMatch(/^Download speed: /);
+  });
+});
+
+describe('footer', () => {
+  it('shows the licence, source link and disclaimer', () => {
+    const foot = document.getElementById('site-footer');
+    expect(foot.querySelector('a[rel~=license]').getAttribute('href')).toBe('https://github.com/DoHaiSon/filedrop/blob/master/LICENSE');
+    expect(foot.querySelector('a[rel~=license]').textContent).toBe('Licensed under GPLv3.');
+    expect(foot.querySelector('.disclaimer').textContent).toMatch(/^Disclaimer: File Drop is provided/);
+  });
+});

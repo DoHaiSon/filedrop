@@ -1,0 +1,131 @@
+// PeerJS wrapper: signaling through a PeerJS relay, data over one WebRTC data channel.
+import * as peerjs from 'peerjs';
+import { createIdentity } from './crypto.js';
+
+const Peer = peerjs.Peer || peerjs.default?.Peer;
+import { receiverRelayId, senderRelayId } from './id.js';
+import { codedError } from './transfer.js';
+
+const DEFAULT_RELAY = 'wss://0.peerjs.com/';
+
+export function relayOptions(url = import.meta.env?.VITE_RELAY_URL || DEFAULT_RELAY) {
+  const u = new URL(url);
+  const secure = u.protocol === 'wss:' || u.protocol === 'https:';
+  return {
+    host: u.hostname,
+    port: Number(u.port) || (secure ? 443 : 80),
+    secure,
+    path: u.pathname || '/',
+    key: u.searchParams.get('key') || 'peerjs',
+    debug: 0,
+  };
+}
+
+import { addEstimator } from './speed.js';
+
+// Turn a PeerJS DataConnection (serialization 'raw') into a channel for transfer.js.
+export function wrapConnection(conn) {
+  const dc = conn.dataChannel;
+  dc.binaryType = 'arraybuffer';
+  dc.bufferedAmountLowThreshold = 1024 * 1024;
+  const closeCbs = [];
+  let closed = false;
+  const fireClose = () => {
+    if (closed) return;
+    closed = true;
+    for (const f of closeCbs) f();
+  };
+  // WebRTC's own estimate of the bandwidth out of this device, for the header meter.
+  const dropEstimator = addEstimator(async () => {
+    const pcx = conn.peerConnection;
+    if (!pcx?.getStats) return null;
+    let up = null;
+    (await pcx.getStats()).forEach((r) => { if (r.type === 'candidate-pair' && r.nominated && r.availableOutgoingBitrate) up = r.availableOutgoingBitrate; });
+    return up ? { up } : null;
+  });
+  closeCbs.push(dropEstimator);
+  dc.addEventListener('close', fireClose);
+  conn.on('close', fireClose);
+  conn.on('error', fireClose);
+  const pc = conn.peerConnection;
+  pc?.addEventListener?.('connectionstatechange', () => {
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') fireClose();
+  });
+  let mms = pc?.sctp?.maxMessageSize;
+  if (!mms) mms = 64 * 1024; // unknown: stay conservative
+  return {
+    peerId: conn.peer,
+    get bufferedAmount() { return dc.bufferedAmount; },
+    maxMessageSize: mms,
+    send(u8) { dc.send(u8); },
+    onMessage(cb) { dc.addEventListener('message', (e) => cb(e.data)); },
+    onClose(cb) { closeCbs.push(cb); },
+    drained() {
+      return new Promise((resolve) => {
+        if (dc.bufferedAmount <= dc.bufferedAmountLowThreshold) return resolve();
+        const t = setTimeout(done, 200);
+        function done() { clearTimeout(t); dc.removeEventListener('bufferedamountlow', done); resolve(); }
+        dc.addEventListener('bufferedamountlow', done);
+      });
+    },
+    close() { try { conn.close(); } catch { /* ignore */ } fireClose(); },
+  };
+}
+
+function whenOpen(conn, ms = 30000) {
+  return new Promise((resolve, reject) => {
+    if (conn.open) return resolve(conn);
+    const t = setTimeout(() => reject(codedError('direct', 'Could not open a direct connection')), ms);
+    conn.on('open', () => { clearTimeout(t); resolve(conn); });
+    conn.on('error', (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
+// Receiver: registers qfd<hex> on the relay and hands every incoming connection to onChannel.
+export function startReceiver(sessionId, { onChannel, onStatus, PeerClass = Peer, options = relayOptions() }) {
+  const peer = new PeerClass(receiverRelayId(sessionId), options);
+  let stopped = false;
+  peer.on('open', () => onStatus?.('online'));
+  peer.on('disconnected', () => {
+    if (stopped) return;
+    onStatus?.('reconnecting');
+    setTimeout(() => { if (!stopped && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 1500);
+  });
+  peer.on('error', (e) => onStatus?.('error', e));
+  peer.on('connection', (conn) => {
+    whenOpen(conn).then((c) => onChannel(wrapConnection(c), c.peer)).catch(() => conn.close());
+  });
+  return { peer, stop() { stopped = true; peer.destroy(); } };
+}
+
+// Sender: registers qfs<random> and connects to the receiver.
+export function connectSender(sessionId, { PeerClass = Peer, options = relayOptions(), timeoutMs = 30000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const peer = new PeerClass(senderRelayId(), options);
+    let settled = false;
+    const fail = (e) => { if (settled) return; settled = true; peer.destroy(); reject(e); };
+    const t = setTimeout(() => fail(codedError('connTimeout', 'Timed out connecting to the receiver')), timeoutMs);
+    peer.on('error', (e) => {
+      if (e?.type === 'peer-unavailable') fail(codedError('notFound', 'Receiver not found'));
+      else if (e?.type === 'network' || e?.type === 'server-error' || e?.type === 'socket-error') fail(codedError('relay', 'Cannot reach the relay server'));
+      else fail(codedError('relay', String(e?.type || e?.message || e)));
+    });
+    peer.on('open', () => {
+      const conn = peer.connect(receiverRelayId(sessionId), { reliable: true, serialization: 'raw' });
+      whenOpen(conn, timeoutMs).then((c) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(t);
+        // Signaling is no longer needed once the data channel is open.
+        setTimeout(() => peer.disconnect(), 1000);
+        const ch = wrapConnection(c);
+        const close = ch.close;
+        ch.close = () => { close(); peer.destroy(); };
+        resolve({ channel: ch, peer });
+      }).catch(fail);
+    });
+  });
+}
+
+// Fresh keys for each receiver page. (The preview build shares them with its simulated sender.)
+export const receiverKeys = () => createIdentity();

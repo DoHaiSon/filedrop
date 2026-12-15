@@ -1,0 +1,184 @@
+// The page around the app: header, the Receive/Send chooser, the sections about the app, footer.
+import { LANGUAGES, currentLang, setLang, onLangChange, t } from '../i18n/index.js';
+import { h } from './dom.js';
+import { icon } from './icons.js';
+import { onSpeed, formatBps } from '../speed.js';
+
+let role = 'receiver';
+const AUTHOR_NAME = 'Do Hai Son';
+const AUTHOR_URL = 'https://dohaison.github.io/';
+const REPO_URL = 'https://github.com/DoHaiSon/filedrop';
+const LICENSE_URL = REPO_URL + '/blob/master/LICENSE';
+
+// In-page links scroll without changing the address, because the address fragment
+// is what selects the receiver or the sender.
+function scrollLink(target, key, cls = '') {
+  return h('a', {
+    href: '#' + target, class: cls, t: key,
+    onclick: (e) => { e.preventDefault(); document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  });
+}
+
+function langSelect(id) {
+  const sel = h('select', { id, class: 'lang', tattr: { 'aria-label': 'lang.label' } },
+    LANGUAGES.map(([code, name]) => h('option', { value: code, text: name })));
+  sel.value = currentLang();
+  sel.addEventListener('change', () => setLang(sel.value, { save: true }));
+  onLangChange((l) => { sel.value = l; });
+  const chev = icon('chevron', 14);
+  chev.classList.add('chev');
+  return h('label', { class: 'langwrap' }, icon('globe', 18), sel, chev);
+}
+
+// Upload and download speed in the header; see src/speed.js for what is measured.
+function speedMeter() {
+  const row = (dir) => {
+    const val = h('span', { class: 'sp-val', text: '—' });
+    const el = h('span', { class: 'sp sp-' + dir }, h('span', { class: 'sp-ico' }, icon(dir, 14)), val);
+    return { el, val };
+  };
+  const down = row('down'), up = row('up');
+  const box = h('div', { class: 'speed', role: 'status', tattr: { 'aria-label': 'speed.label' } }, down.el, up.el);
+  const show = (r, part, dirKey) => {
+    r.val.textContent = formatBps(part.bps) ?? '—';
+    r.el.dataset.src = part.src;
+    r.el.title = t(dirKey) + ': ' + t(part.src === 'live' ? 'speed.live' : part.src === 'est' ? 'speed.est' : 'speed.none');
+  };
+  let lastS = null;
+  const render = (s) => { lastS = s; show(down, s.down, 'speed.down'); show(up, s.up, 'speed.up'); };
+  onSpeed(render);
+  onLangChange(() => lastS && render(lastS));
+  return box;
+}
+
+export function buildShell() {
+  const header = document.getElementById('site-header');
+  header.replaceChildren(h('div', { class: 'wrap bar-inner' },
+    h('a', { href: '#', class: 'brand', 'aria-label': 'File Drop' }, h('span', { class: 'logo' }, icon('zap', 18)), h('span', { text: 'File Drop' })),
+    h('nav', { class: 'mainnav' },
+      scrollLink('how', 'nav.how', 'navlink'), scrollLink('security', 'nav.security', 'navlink'), scrollLink('faq', 'nav.faq', 'navlink')),
+    speedMeter(),
+    langSelect('lang-top'),
+  ));
+
+  document.getElementById('info').replaceChildren(
+    h('section', { id: 'how', class: 'section' }, h('div', { class: 'wrap' },
+      h('h2', { t: 'how.title' }),
+      h('ol', { class: 'steps' }, [1, 2, 3].map((i) => h('li', { class: 'step' },
+        h('span', { class: 'num', text: String(i) }),
+        h('h3', { t: `how.${i}.t` }), h('p', { t: `how.${i}.d` })))))),
+    h('section', { id: 'features', class: 'section alt' }, h('div', { class: 'wrap' },
+      h('h2', { t: 'feat.title' }),
+      h('div', { class: 'features' }, [['direct', 'zap'], ['enc', 'lock'], ['size', 'infinity'], ['multi', 'users'], ['private', 'noaccount'], ['any', 'devices']]
+        .map(([k, ic]) => h('div', { class: 'feature' }, h('span', { class: 'ficon' }, icon(ic, 22)), h('h3', { t: `feat.${k}.t` }), h('p', { t: `feat.${k}.d` })))))),
+    h('section', { id: 'security', class: 'section' }, h('div', { class: 'wrap two' },
+      h('div', {}, h('span', { class: 'bigicon' }, icon('shield', 32)), h('h2', { t: 'sec.title' })),
+      h('ul', { class: 'checks' }, [1, 2, 3, 4, 5].map((i) => h('li', {}, icon('check', 18), h('span', { t: `sec.${i}` })))))),
+    h('section', { id: 'faq', class: 'section alt' }, h('div', { class: 'wrap narrow' },
+      h('h2', { t: 'faq.title' }),
+      [1, 2, 3, 4, 5].map((i) => h('details', { class: 'qa' }, h('summary', { t: `faq.${i}.q` }), h('p', { t: `faq.${i}.a` }))))),
+  );
+
+  document.getElementById('site-footer').replaceChildren(h('div', { class: 'wrap foot' },
+    h('div', {}, h('a', { href: '#', class: 'brand small' }, h('span', { class: 'logo' }, icon('zap', 16)), h('span', { text: 'File Drop' })),
+      h('p', { class: 'muted', t: 'footer.text' }),
+      h('p', { class: 'muted author' }, h('span', { t: 'footer.author' }), ': ',
+        h('a', { href: AUTHOR_URL, rel: 'author noopener', target: '_blank', text: AUTHOR_NAME })),
+      h('p', { class: 'muted' }, '© 2026 ' + AUTHOR_NAME + '. ',
+        h('a', { href: LICENSE_URL, rel: 'license noopener', target: '_blank', t: ['footer.license', { license: 'GPLv3' }] }), ' ',
+        h('a', { href: REPO_URL, rel: 'noopener', target: '_blank', t: 'footer.source' }))),
+    h('div', { class: 'footright' }, langSelect('lang-foot'), scrollLink('site-header', 'footer.top', 'navlink')),
+    h('p', { class: 'disclaimer', t: 'footer.disclaimer' })));
+
+  onLangChange(updateTitle);
+}
+
+function updateTitle() {
+  document.title = (role === 'receiver' ? '⬇ ' + t('title.receiver') : '⬆ ' + t('title.sender')) + ' · File Drop';
+  const m = document.querySelector('meta[name="description"]');
+  if (m) m.setAttribute('content', t('meta.description'));
+}
+
+const TOUR_KEY = 'file-drop.tour-2';
+function tourDone() { try { return globalThis.localStorage?.getItem(TOUR_KEY) === '1'; } catch { return true; } }
+function markTourDone() { try { globalThis.localStorage?.setItem(TOUR_KEY, '1'); } catch { /* ignore */ } }
+
+function modeTile(kind, active) {
+  const recv = kind === 'receiver';
+  return h('a', {
+    href: recv ? '#' : '#send',
+    class: 'mode ' + (recv ? 'mode-recv' : 'mode-send') + (active ? ' active' : ''),
+    'aria-current': active ? 'page' : null,
+    onclick: markTourDone,
+  },
+  h('span', { class: 'mode-icon' }, icon(recv ? 'receive' : 'send', 26)),
+  h('span', { class: 'mode-text' },
+    h('strong', { class: 'mode-title', t: recv ? 'nav.receive' : 'nav.send' }),
+    h('span', { class: 'mode-desc', t: recv ? 'mode.receive.d' : 'mode.send.d' })),
+  active ? h('span', { class: 'mode-here' }, icon('check', 14), h('span', { t: 'mode.here' })) : null);
+}
+
+// A first-visit guide: a pointer moves between the two choices and "taps" each one,
+// with a short note under them. It shows once per browser.
+function tour(bar) {
+  const close = () => { markTourDone(); bar.classList.remove('touring'); guide.remove(); bubble.remove(); };
+  const guide = h('div', { class: 'tour-pointer', 'aria-hidden': 'true' }, h('span', { class: 'ripple' }), icon('pointer', 30));
+  const bubble = h('div', { class: 'tour', role: 'note' },
+    h('strong', { t: 'tour.title' }),
+    h('p', { t: 'tour.text' }),
+    h('button', { class: 'btn primary small-btn', type: 'button', t: 'tour.ok', onclick: close }));
+  bar.classList.add('touring');
+  bar.querySelector('.modes').append(guide);
+  bar.querySelector('.wrap').append(bubble);
+  animateGuide(guide);
+}
+
+// The pointer is driven by the Web Animations API, so it moves on every device,
+// including ones set to reduce motion (the stylesheet stops CSS animations there).
+function animateGuide(guide) {
+  if (typeof guide.animate !== 'function') return;
+  const loop = { duration: 4200, iterations: Infinity, easing: 'linear' };
+  const ease = 'cubic-bezier(.45,0,.25,1)';
+  guide.animate([
+    { left: '45%', top: '115%', opacity: 0, easing: ease, offset: 0 },
+    { left: '24%', top: '52%', opacity: 1, easing: ease, offset: 0.16 },
+    { left: '24%', top: '52%', opacity: 1, easing: ease, offset: 0.42 },
+    { left: '74%', top: '52%', opacity: 1, easing: ease, offset: 0.58 },
+    { left: '74%', top: '52%', opacity: 1, easing: ease, offset: 0.86 },
+    { left: '45%', top: '115%', opacity: 0, offset: 1 },
+  ], loop);
+  const press = [
+    { transform: 'translate(0,0) scale(1)', offset: 0 },
+    { transform: 'translate(0,0) scale(1)', offset: 0.22 },
+    { transform: 'translate(2px,3px) scale(.82)', offset: 0.27 },
+    { transform: 'translate(0,0) scale(1)', offset: 0.33 },
+    { transform: 'translate(0,0) scale(1)', offset: 0.64 },
+    { transform: 'translate(2px,3px) scale(.82)', offset: 0.69 },
+    { transform: 'translate(0,0) scale(1)', offset: 0.75 },
+    { transform: 'translate(0,0) scale(1)', offset: 1 },
+  ];
+  guide.querySelector('.icon')?.animate(press, loop);
+  guide.querySelector('.ripple')?.animate([
+    { opacity: 0, transform: 'scale(.3)', offset: 0 },
+    { opacity: 0, transform: 'scale(.3)', offset: 0.26 },
+    { opacity: 0.8, transform: 'scale(.4)', offset: 0.27 },
+    { opacity: 0, transform: 'scale(2)', offset: 0.4 },
+    { opacity: 0, transform: 'scale(.3)', offset: 0.68 },
+    { opacity: 0.8, transform: 'scale(.4)', offset: 0.69 },
+    { opacity: 0, transform: 'scale(2)', offset: 0.82 },
+    { opacity: 0, transform: 'scale(.3)', offset: 1 },
+  ], loop);
+}
+
+// The Receive/Send chooser at the top of every screen: which side this device is on.
+export function setRole(next) {
+  role = next;
+  document.documentElement.dataset.role = next;
+  const bar = document.getElementById('role');
+  bar.className = 'modebar';
+  bar.replaceChildren(h('div', { class: 'wrap' },
+    h('p', { class: 'mode-label', t: 'mode.label' }),
+    h('nav', { class: 'modes', tattr: { 'aria-label': 'mode.label' } }, modeTile('receiver', next === 'receiver'), modeTile('sender', next === 'sender'))));
+  if (!tourDone()) tour(bar);
+  updateTitle();
+}

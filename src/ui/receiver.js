@@ -1,0 +1,200 @@
+import QRCode from 'qrcode';
+import { newSessionId, buildReceiverLink } from '../id.js';
+import { keyHash } from '../crypto.js';
+import { ReceiverSession } from '../transfer.js';
+import { startReceiver, receiverKeys } from '../peer.js';
+import { canUseFolder, ensureFolder, folderName, openSink, triggerDownload, isSafari } from '../storage.js';
+import { deviceName, formatBytes, formatCode } from '../device.js';
+import { bind, errorText, setText } from '../i18n/index.js';
+import { h, progressBar, copyText } from './dom.js';
+import { icon } from './icons.js';
+import { setRole } from './site.js';
+
+const MAX_LISTED = 50;
+
+function status(state, key) {
+  return h('p', { class: 'status', 'data-state': state, role: 'status' }, h('span', { class: 'dot' }), h('span', { t: key }));
+}
+function setStatus(el, state, key) { el.dataset.state = state; bind(el.lastChild, key); }
+
+export async function runReceiver(root) {
+  setRole('receiver');
+  const sessionId = newSessionId();
+  const identity = await receiverKeys();
+  const base = location.href.split('#')[0];
+  const link = buildReceiverLink(base, sessionId, await keyHash(identity.pub));
+
+  const qr = h('div', { class: 'qr', role: 'img', tattr: { 'aria-label': 'r.card.title' } });
+  qr.innerHTML = await QRCode.toString(link, { type: 'svg', errorCorrectionLevel: 'M', margin: 1, color: { dark: '#000000', light: '#ffffff' } }); // our own generated SVG
+  const linkInput = h('input', { class: 'link', readonly: true, value: link, tattr: { 'aria-label': 'r.link.label' }, onfocus: (e) => e.target.select() });
+  const copyLabel = h('span', { t: 'r.copy' });
+  const copyBtn = h('button', { class: 'btn primary', type: 'button' }, icon('copy', 18), copyLabel);
+  copyBtn.addEventListener('click', () => copyText(link, copyLabel));
+  const stat = status('busy', 'r.status.connecting');
+
+  const saveInfo = h('p', { class: 'muted' });
+  const saveExtra = h('p', { class: 'muted small', hidden: true, t: 'r.save.safari' });
+  const folderBtn = h('button', { class: 'btn', type: 'button' }, icon('folder', 18), h('span', { t: 'r.save.pick' }));
+  const renderSave = () => {
+    const name = folderName();
+    if (name) { bind(saveInfo, 'r.save.folder', { name }); folderBtn.hidden = true; }
+    else if (canUseFolder()) { bind(saveInfo, 'r.save.canfolder'); folderBtn.hidden = false; }
+    else { bind(saveInfo, 'r.save.memory'); folderBtn.hidden = true; saveExtra.hidden = !isSafari(); }
+  };
+  folderBtn.addEventListener('click', async () => { await ensureFolder(); renderSave(); });
+  renderSave();
+
+  const senders = h('div', { class: 'senders' });
+  const empty = h('div', { class: 'empty' }, icon('devices', 28), h('p', { t: 'r.empty' }));
+
+  root.replaceChildren(
+    h('section', { class: 'hero wrap' },
+      h('div', { class: 'hero-text' },
+        h('h1', { t: 'r.hero.title' }),
+        h('p', { class: 'lead', t: 'r.hero.text' }),
+        h('ul', { class: 'chips' }, [['lock', 'chip.e2e'], ['noaccount', 'chip.noacc'], ['infinity', 'chip.nolimit'], ['users', 'chip.multi']]
+          .map(([ic, k]) => h('li', { class: 'chip' }, icon(ic, 16), h('span', { t: k })))),
+      ),
+      h('div', { class: 'card qrcard' },
+        h('h2', { class: 'card-title' }, icon('qr', 20), h('span', { t: 'r.card.title' })),
+        h('div', { class: 'qrbox' }, qr),
+        stat,
+        h('div', { class: 'linkrow' }, linkInput, copyBtn),
+        h('p', { class: 'muted small', t: 'r.qrnote' }),
+      ),
+    ),
+    h('section', { class: 'wrap grid2' },
+      h('div', { class: 'card' }, h('h2', { class: 'card-title' }, icon('devices', 20), h('span', { t: 'r.devices' })), empty, senders),
+      h('div', { class: 'card' }, h('h2', { class: 'card-title' }, icon('folder', 20), h('span', { t: 'r.save.title' })), saveInfo, saveExtra, folderBtn),
+    ),
+  );
+
+  const dialogQueue = [];
+  let dialogOpen = false;
+  let active = 0;
+  window.addEventListener('beforeunload', (e) => { if (active > 0) { e.preventDefault(); e.returnValue = ''; } });
+
+  const showNext = () => {
+    if (dialogOpen || !dialogQueue.length) return;
+    dialogOpen = true;
+    const { offer, session, card } = dialogQueue.shift();
+    const dlg = h('dialog', { class: 'confirm' });
+    const list = h('ul', { class: 'files' }, offer.files.slice(0, MAX_LISTED).map((f) => fileRow(f.name, formatBytes(f.size))));
+    if (offer.files.length > MAX_LISTED) list.append(h('li', { class: 'more', t: ['dlg.more', { n: offer.files.length - MAX_LISTED }] }));
+    const close = async (accept) => {
+      dlg.close();
+      dlg.remove();
+      dialogOpen = false;
+      if (session.closed) { showNext(); return; }
+      if (accept) {
+        await ensureFolder(); // inside the click: may open the folder picker once per session
+        renderSave();
+        card.expect(offer);
+        await session.accept(offer.batch, openSink);
+      } else {
+        await session.reject(offer.batch);
+        card.note('card.rejected');
+      }
+      showNext();
+    };
+    dlg.append(
+      h('div', { class: 'dlg-head' }, h('span', { class: 'role-dot' }, icon('receive', 20)),
+        h('h2', { t: ['dlg.title', { name: offer.peerName || '?' }] })),
+      h('div', { class: 'codebox' }, h('span', { class: 'muted small', t: 'dlg.code' }), h('strong', { class: 'code', text: formatCode(offer.code) }),
+        h('span', { class: 'muted small', t: 'dlg.codehint' })),
+      h('p', { class: 'summary', t: ['dlg.summary', { n: offer.files.length, size: () => formatBytes(offer.total) }] }),
+      list,
+      ...(offer.big ? [h('p', { class: 'warn' }, icon('alert', 18), h('span', { t: 'dlg.big' }))] : []),
+      ...(offer.big && !canUseFolder() ? [h('p', { class: 'warn' }, icon('alert', 18), h('span', { t: 'dlg.bigmem' }))] : []),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', t: 'dlg.decline', onclick: () => close(false) }),
+        h('button', { class: 'btn primary', type: 'button', t: 'dlg.accept', onclick: () => close(true) }),
+      ),
+    );
+    dlg.addEventListener('cancel', (e) => e.preventDefault());
+    document.body.append(dlg);
+    dlg.showModal();
+  };
+
+  const onChannel = (channel) => {
+    const session = new ReceiverSession(channel, { identity, name: deviceName() });
+    const card = senderCard();
+    empty.hidden = true;
+    senders.prepend(card.el);
+    session.on('ready', ({ code, peerName }) => card.ready(peerName, code));
+    session.on('offer', (offer) => { dialogQueue.push({ offer, session, card }); showNext(); });
+    session.on('fileStart', ({ file }) => { active++; card.start(file); });
+    session.on('progress', ({ file, bytes }) => card.progress(file, bytes));
+    session.on('fileDone', (d) => { active = Math.max(0, active - 1); card.done(d); });
+    session.on('error', (e) => card.note('card.error', { msg: () => errorText(e) }));
+    session.on('closed', () => card.closed());
+    session.start().catch((e) => session.fail(e));
+  };
+
+  startReceiver(sessionId, {
+    onChannel,
+    onStatus: (s, e) => {
+      if (s === 'online') setStatus(stat, 'ok', 'r.status.ready');
+      else if (s === 'reconnecting') setStatus(stat, 'busy', 'r.status.reconnecting');
+      else if (s === 'error') {
+        if (e?.type === 'peer-unavailable') return;
+        setStatus(stat, 'bad', e?.type === 'unavailable-id' ? 'r.status.taken' : 'r.status.error');
+      }
+    },
+  });
+}
+
+function fileRow(name, size, cls = '') {
+  return h('li', { class: cls }, icon('file', 16), h('span', { class: 'name', text: name }), h('span', { class: 'size', text: size }));
+}
+
+function senderCard() {
+  const title = h('h3', { t: 'card.connecting' });
+  const code = h('span', { class: 'badge', hidden: true });
+  const current = h('p', { class: 'current' });
+  const bar = progressBar();
+  const amount = h('span', { class: 'amount' });
+  const prog = h('div', { class: 'prog', hidden: true }, bar, amount);
+  const files = h('ul', { class: 'files' });
+  const notes = h('p', { class: 'muted small', hidden: true });
+  const el = h('article', { class: 'sender' },
+    h('div', { class: 'sender-head' }, h('span', { class: 'avatar' }, icon('devices', 18)), title, code),
+    current, prog, files, notes);
+  return {
+    el,
+    ready(name, c) {
+      if (name) setText(title, name); else bind(title, 'card.unknown');
+      code.hidden = false;
+      code.replaceChildren(h('span', { t: 'card.code' }), ' ', h('strong', { class: 'code', text: formatCode(c) }));
+    },
+    expect(offer) { bind(current, 'card.accepted', { n: offer.files.length }); },
+    start(file) { bind(current, 'card.receiving', { name: file.name }); prog.hidden = false; bar.set(0); setText(amount, ''); },
+    progress(file, bytes) {
+      bind(current, 'card.receiving', { name: file.name });
+      bar.set(file.size ? bytes / file.size : 1);
+      bind(amount, 'card.progress', { done: () => formatBytes(bytes), total: () => formatBytes(file.size) });
+    },
+    done({ file, ok, reason, result }) {
+      prog.hidden = true;
+      setText(current, '');
+      let li;
+      if (ok && result?.kind === 'memory') {
+        li = h('li', { class: 'ok' }, icon('check', 16), h('span', { class: 'name', text: result.name }),
+          h('a', { class: 'dl', href: result.url, download: result.name }, icon('download', 16), h('span', { t: 'card.downloaded' })));
+        triggerDownload(result.url, result.name);
+      } else if (ok) {
+        li = h('li', { class: 'ok' }, icon('check', 16), h('span', { class: 'name', text: result?.name || file.name }), h('span', { class: 'size', t: 'card.saved' }));
+      } else {
+        li = h('li', { class: 'bad' }, icon('x', 16), h('span', { class: 'name', text: file.name }), h('span', { class: 'size', t: reason === 'sha256' ? 'card.badhash' : 'card.failed' }));
+      }
+      files.prepend(li);
+    },
+    note(key, params) { notes.hidden = false; bind(notes, key, params); },
+    closed() {
+      el.classList.add('gone');
+      prog.hidden = true;
+      setText(current, '');
+      code.after(h('span', { class: 'badge muted', t: 'card.gone' }));
+    },
+  };
+}

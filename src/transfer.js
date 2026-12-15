@@ -1,0 +1,455 @@
+// Transfer protocol, independent of the browser and of PeerJS.
+// A channel is { send(Uint8Array), bufferedAmount, maxMessageSize, onMessage(cb),
+// onClose(cb), drained(): Promise, close() }.
+import { sha256 as Sha256 } from '@noble/hashes/sha2.js';
+import { enc, dec, toB64url, fromB64url, toHex } from './bytes.js';
+import { deriveSession, sealFrame, openFrame, checkKeyHash } from './crypto.js';
+import {
+  T_HELLO, T_DATA, T_CTRL, CTRL_FILE, MAX_CHUNK,
+  encodeHeader, decodeHeader, chunkSizeFor, chunkCount, chunkLength,
+} from './framing.js';
+
+export const DEFAULTS = {
+  windowBytes: 16 * 1024 * 1024, // unacknowledged bytes in flight
+  resendMs: 3000, // resend unacknowledged chunks when acks stall this long
+  helloTimeoutMs: 20000,
+  doneTimeoutMs: 120000,
+  bufferHigh: 4 * 1024 * 1024, // pause when the data channel buffer is this full
+};
+
+export const MAX_FILES_PER_BATCH = 10000;
+export const BIG_FILE = 2 * 1024 * 1024 * 1024;
+
+class Emitter {
+  constructor() { this._h = {}; }
+  on(ev, fn) { (this._h[ev] ||= []).push(fn); return this; }
+  emit(ev, data) { for (const fn of this._h[ev] || []) { try { fn(data); } catch (e) { console.error(e); } } }
+}
+
+// Errors carry a code (translated by the UI) and an English message.
+export function codedError(code, message, params) {
+  const e = new Error(message);
+  e.code = code;
+  if (params) e.params = params;
+  return e;
+}
+
+import { countBytes } from './speed.js';
+
+const now = () => Date.now();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function cleanName(name) {
+  let s = String(name ?? '').replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, '_').trim();
+  s = s.replace(/^\.+/, '_');
+  if (!s) s = 'file';
+  if (s.length > 200) {
+    const dot = s.lastIndexOf('.');
+    const ext = dot > 0 && s.length - dot <= 16 ? s.slice(dot) : '';
+    s = s.slice(0, 200 - ext.length) + ext;
+  }
+  return s;
+}
+
+// Shared base: handshake, control messages, ordered processing of incoming frames.
+class Session extends Emitter {
+  constructor(channel, role, identity, name, opts) {
+    super();
+    this.ch = channel;
+    this.role = role;
+    this.identity = identity;
+    this.name = String(name || '').slice(0, 64);
+    this.opts = { ...DEFAULTS, ...opts };
+    this.keys = null;
+    this.peerName = '';
+    this.closed = false;
+    this.sendSeq = 0;
+    this.recvSeq = 0;
+    this._queue = Promise.resolve();
+    this._helloWaiter = null;
+    // The header's speed meter counts this device's own traffic (not a simulated peer's).
+    this._meter = this.opts.meter !== false;
+    if (this._meter) {
+      const send = channel.send.bind(channel);
+      this.ch = Object.create(channel, { send: { value: (u8) => { countBytes('up', u8.byteLength); return send(u8); } } });
+    }
+    channel.onMessage((data) => {
+      const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
+      if (this._meter) countBytes('down', u8.byteLength);
+      this._queue = this._queue.then(() => this._incoming(u8)).catch((e) => this.fail(e));
+    });
+    channel.onClose(() => this._closed('peer'));
+  }
+
+  get code() { return this.keys?.code; }
+
+  async _handshake() {
+    const hello = { v: 1, role: this.role, pub: toB64url(this.identity.pub), name: this.name };
+    const peerHello = new Promise((resolve, reject) => {
+      this._helloWaiter = resolve;
+      setTimeout(() => reject(codedError('timeout', 'No response from the other device')), this.opts.helloTimeoutMs);
+    });
+    this._helloFrame = new Uint8Array([...encodeHeader(T_HELLO, 0, 0), ...enc.encode(JSON.stringify(hello))]);
+    // The other side may attach its listener a moment after the channel opens, so
+    // repeat our hello until theirs arrives (duplicates are ignored).
+    const sendHello = () => { try { this.ch.send(this._helloFrame); } catch { /* closing */ } };
+    sendHello();
+    const timer = setInterval(sendHello, 700);
+    let ph;
+    try { ph = await peerHello; } finally { clearInterval(timer); }
+    if (ph.v !== 1 || ph.role === this.role || typeof ph.pub !== 'string') throw codedError('handshake', 'Invalid handshake');
+    const peerPub = fromB64url(ph.pub);
+    return { peerPub, peerName: String(ph.name || '').slice(0, 64) };
+  }
+
+  async _incoming(u8) {
+    if (this.closed) return;
+    const f = decodeHeader(u8);
+    if (f.type === T_HELLO) {
+      if (!this._helloWaiter) {
+        // Peer is still repeating its hello: it has not seen ours yet.
+        if (this._helloFrame && (this._helloEchoes = (this._helloEchoes || 0) + 1) <= 20) this.ch.send(this._helloFrame);
+        return;
+      }
+      const w = this._helloWaiter;
+      this._helloWaiter = null;
+      let msg;
+      try { msg = JSON.parse(dec.decode(f.body)); } catch { throw codedError('handshake', 'Invalid handshake'); }
+      w(msg);
+      return;
+    }
+    if (!this.keys) return;
+    if (f.type === T_CTRL) {
+      if (f.file !== CTRL_FILE || f.chunk <= this.recvSeq) return; // replay or garbage
+      const pt = await openFrame(this.keys.recvKey, f, f.chunk);
+      this.recvSeq = f.chunk;
+      await this.onCtrl(JSON.parse(dec.decode(pt)));
+    } else if (f.type === T_DATA) {
+      await this.onData(f);
+    }
+  }
+
+  async sendCtrl(obj) {
+    if (this.closed) return;
+    const seq = ++this.sendSeq;
+    const frame = await sealFrame(this.keys.sendKey, T_CTRL, CTRL_FILE, seq, seq, enc.encode(JSON.stringify(obj)));
+    this.ch.send(frame);
+  }
+
+  async waitBuffer() {
+    while (!this.closed && this.ch.bufferedAmount > this.opts.bufferHigh) await this.ch.drained();
+  }
+
+  fail(err) {
+    if (this.closed) return;
+    this.emit('error', err);
+    this.close();
+  }
+
+  close() {
+    if (this.closed) return;
+    try { this.ch.close(); } catch { /* ignore */ }
+    this._closed('local');
+  }
+
+  _closed(by) {
+    if (this.closed) return;
+    this.closed = true;
+    this.onClosed?.();
+    this.emit('closed', { by });
+  }
+}
+
+// ---------------------------------------------------------------- sender
+export class SenderSession extends Session {
+  constructor(channel, { identity, expectedKeyHash, name, opts }) {
+    super(channel, 'sender', identity, name, opts);
+    this.expectedKeyHash = expectedKeyHash;
+    this.nextFile = 0;
+    this.nextBatch = 1;
+    this.active = null;
+    this.batchWaiters = new Map();
+    this._wake = null;
+    this.resends = 0;
+  }
+
+  async start() {
+    const { peerPub, peerName } = await this._handshake();
+    if (!(await checkKeyHash(peerPub, this.expectedKeyHash))) {
+      throw codedError('keyMismatch', "The receiver's key does not match the QR code");
+    }
+    this.keys = await deriveSession(this.identity, peerPub, 'sender', this.opts.extractableKeys);
+    this.peerName = peerName;
+    this.emit('ready', { code: this.keys.code, peerName });
+    return this.keys.code;
+  }
+
+  _signal() { const w = this._wake; this._wake = null; w?.(); }
+  _waitSignal(ms) {
+    return new Promise((r) => { this._wake = r; setTimeout(r, ms); });
+  }
+
+  async onCtrl(m) {
+    if (m.t === 'accept' || m.t === 'reject') {
+      this.batchWaiters.get(m.batch)?.(m.t === 'accept');
+    } else if (m.t === 'ack' && this.active && m.i === this.active.i) {
+      const upto = Math.min(m.upto | 0, this.active.n);
+      if (upto > this.active.acked) { this.active.acked = upto; this.active.onAck?.(); }
+      this._signal();
+    } else if (m.t === 'nack' && this.active && m.i === this.active.i && Array.isArray(m.chunks)) {
+      for (const c of m.chunks.slice(0, 256)) if (Number.isInteger(c)) this.active.nack.add(c);
+      this._signal();
+    } else if (m.t === 'done' && this.active && m.i === this.active.i) {
+      this.active.done?.(m);
+    }
+  }
+
+  onData() { /* the receiver never sends file data */ }
+
+  onClosed() { this._signal(); for (const w of this.batchWaiters.values()) w(false); this.active?.done?.({ ok: false, reason: 'closed' }); }
+
+  // files: array of File/Blob with name. Resolves { accepted, files: [...] } or throws.
+  async sendBatch(files) {
+    if (!this.keys) throw new Error('not ready');
+    if (this.sending) throw codedError('busy', 'Already sending');
+    this.sending = true;
+    try {
+      const cs = chunkSizeFor(this.ch.maxMessageSize);
+      const batch = this.nextBatch++;
+      const list = files.map((f) => ({ i: this.nextFile++, name: cleanName(f.name), size: f.size, type: String(f.type || '').slice(0, 100), cs }));
+      const total = list.reduce((n, f) => n + f.size, 0);
+      const answer = new Promise((r) => this.batchWaiters.set(batch, r));
+      await this.sendCtrl({ t: 'offer', batch, files: list });
+      this.emit('waiting', { batch, files: list });
+      const ok = await answer;
+      this.batchWaiters.delete(batch);
+      if (this.closed) throw codedError('closed', 'Connection closed');
+      if (!ok) { this.emit('rejected', { batch }); return { accepted: false, files: list }; }
+      this.emit('accepted', { batch });
+      let base = 0;
+      for (let k = 0; k < files.length; k++) {
+        await this._sendFile(files[k], list[k], base, total);
+        base += list[k].size;
+        this.emit('fileDone', { batch, file: list[k] });
+      }
+      this.emit('batchDone', { batch, files: list, total });
+      return { accepted: true, files: list };
+    } finally {
+      this.sending = false;
+    }
+  }
+
+  async _sendFile(file, meta, base, total) {
+    const { i, cs, size } = meta;
+    const n = chunkCount(size, cs);
+    const windowChunks = Math.max(1, Math.floor(this.opts.windowBytes / cs));
+    const st = { i, n, acked: 0, nack: new Set(), done: null };
+    const doneP = new Promise((r) => { st.done = r; });
+    st.onAck = () => this.emit('progress', { file: meta, bytes: Math.min(size, st.acked * cs), batchBytes: base + Math.min(size, st.acked * cs), batchTotal: total });
+    this.active = st;
+    const hasher = Sha256.create();
+    const send = async (c, fresh) => {
+      const start = c * cs;
+      const data = new Uint8Array(await file.slice(start, start + chunkLength(size, cs, c)).arrayBuffer());
+      if (fresh) hasher.update(data);
+      await this.waitBuffer();
+      if (this.closed) return;
+      this.ch.send(await sealFrame(this.keys.sendKey, T_DATA, i, c, c + 1, data));
+    };
+    let next = 0;
+    let lastAcked = 0;
+    let lastMove = now();
+    while (st.acked < n) {
+      if (this.closed) throw codedError('closed', 'Connection closed');
+      if (st.nack.size) {
+        const list = [...st.nack].sort((a, b) => a - b);
+        st.nack.clear();
+        for (const c of list) if (c >= st.acked && c < next) { await send(c, false); this.resends++; }
+      }
+      let sent = false;
+      while (next < n && next - st.acked < windowChunks && !st.nack.size) {
+        await send(next, true);
+        next++;
+        sent = true;
+      }
+      if (st.acked >= n) break;
+      if (st.acked !== lastAcked) { lastAcked = st.acked; lastMove = now(); }
+      else if (now() - lastMove > this.opts.resendMs) {
+        for (let c = st.acked; c < next; c++) { await send(c, false); this.resends++; }
+        lastMove = now();
+      }
+      if (!sent && !st.nack.size && st.acked < n) await this._waitSignal(Math.min(500, this.opts.resendMs));
+    }
+    const sha = toHex(hasher.digest());
+    await this.sendCtrl({ t: 'end', i, sha256: sha });
+    const res = await Promise.race([doneP, sleep(this.opts.doneTimeoutMs).then(() => ({ ok: false, reason: 'timeout' }))]);
+    this.active = null;
+    if (!res.ok) throw codedError(res.reason === 'closed' ? 'closed' : 'fileFailed', `Receiver reported a problem with ${meta.name} (${res.reason || 'unknown'})`, { name: meta.name });
+    st.onAck();
+  }
+}
+
+// ---------------------------------------------------------------- receiver
+export class ReceiverSession extends Session {
+  constructor(channel, { identity, name, opts }) {
+    super(channel, 'receiver', identity, name, opts);
+    this.offers = new Map(); // batch -> files
+    this.files = new Map(); // file index -> state, for accepted files
+    this.maxIndex = -1;
+    this._ackTimer = new Set();
+  }
+
+  async start() {
+    const { peerPub, peerName } = await this._handshake();
+    this.keys = await deriveSession(this.identity, peerPub, 'receiver', this.opts.extractableKeys);
+    this.peerName = peerName;
+    this.emit('ready', { code: this.keys.code, peerName });
+    return this.keys.code;
+  }
+
+  async onCtrl(m) {
+    if (m.t === 'offer') return this._offer(m);
+    if (m.t === 'end') {
+      const st = this.files.get(m.i);
+      if (!st || typeof m.sha256 !== 'string') return;
+      st.expectedSha = m.sha256;
+      this._maybeFinish(st);
+    }
+  }
+
+  _offer(m) {
+    if (!Number.isInteger(m.batch) || !Array.isArray(m.files) || m.files.length === 0 || m.files.length > MAX_FILES_PER_BATCH) {
+      throw codedError('badOffer', 'Invalid offer');
+    }
+    const files = [];
+    for (const f of m.files) {
+      const ok = Number.isInteger(f.i) && f.i > this.maxIndex && Number.isSafeInteger(f.size) && f.size >= 0 &&
+        Number.isInteger(f.cs) && f.cs >= 1024 && f.cs <= MAX_CHUNK;
+      if (!ok) throw codedError('badOffer', 'Invalid offer');
+      this.maxIndex = f.i;
+      files.push({ i: f.i, name: cleanName(f.name), size: f.size, type: String(f.type || '').slice(0, 100), cs: f.cs });
+    }
+    this.offers.set(m.batch, files);
+    const total = files.reduce((n, f) => n + f.size, 0);
+    this.emit('offer', { batch: m.batch, files, total, big: files.some((f) => f.size > BIG_FILE), code: this.code, peerName: this.peerName });
+  }
+
+  // openSink(meta) -> Promise<{ write(u8): Promise, close(): Promise<any>, abort(): void }>
+  async accept(batch, openSink) {
+    const files = this.offers.get(batch);
+    if (!files) return;
+    this.offers.delete(batch);
+    for (const meta of files) {
+      this.files.set(meta.i, {
+        meta, n: chunkCount(meta.size, meta.cs), expected: 0, written: 0, pending: new Map(),
+        hasher: Sha256.create(), sinkP: null, sink: null, chain: Promise.resolve(), nacked: new Map(),
+        expectedSha: null, finished: false, openSink, started: false,
+      });
+    }
+    await this.sendCtrl({ t: 'accept', batch });
+  }
+
+  async reject(batch) {
+    if (!this.offers.delete(batch)) return;
+    await this.sendCtrl({ t: 'reject', batch });
+  }
+
+  _sink(st) {
+    if (!st.sinkP) {
+      st.sinkP = Promise.resolve(st.openSink(st.meta)).then((s) => { st.sink = s; return s; });
+      if (!st.started) { st.started = true; this.emit('fileStart', { file: st.meta }); }
+    }
+    return st.sinkP;
+  }
+
+  async onData(f) {
+    const st = this.files.get(f.file);
+    if (!st || st.finished) return;
+    const c = f.chunk;
+    const windowChunks = Math.max(1, Math.floor(this.opts.windowBytes / st.meta.cs));
+    if (c < st.expected || c >= st.n || st.pending.has(c) || c >= st.expected + 2 * windowChunks) return;
+    let pt;
+    try {
+      pt = await openFrame(this.keys.recvKey, f, c + 1);
+    } catch {
+      this._nack(st, [c], true);
+      return;
+    }
+    if (pt.length !== chunkLength(st.meta.size, st.meta.cs, c)) { this._nack(st, [c], true); return; }
+    st.pending.set(c, pt);
+    if (c > st.expected) {
+      const missing = [];
+      for (let k = st.expected; k < c && missing.length < 64; k++) if (!st.pending.has(k)) missing.push(k);
+      this._nack(st, missing, false);
+    }
+    this._sink(st);
+    while (st.pending.has(st.expected)) {
+      const data = st.pending.get(st.expected);
+      st.pending.delete(st.expected);
+      st.nacked.delete(st.expected);
+      st.hasher.update(data);
+      st.expected++;
+      st.chain = st.chain.then(async () => {
+        const sink = await this._sink(st);
+        await sink.write(data);
+        st.written++;
+        this.emit('progress', { file: st.meta, bytes: Math.min(st.meta.size, st.written * st.meta.cs) });
+        this._scheduleAck(st);
+        this._maybeFinish(st);
+      }).catch((e) => this._finish(st, false, 'write: ' + (e?.message || e)));
+    }
+  }
+
+  _nack(st, chunks, force) {
+    const t = now();
+    const list = chunks.filter((c) => force || !st.nacked.has(c) || t - st.nacked.get(c) > 1000);
+    if (!list.length) return;
+    for (const c of list) st.nacked.set(c, t);
+    this.sendCtrl({ t: 'nack', i: st.meta.i, chunks: list }).catch(() => {});
+  }
+
+  _scheduleAck(st) {
+    if (this._ackTimer.has(st)) return;
+    this._ackTimer.add(st);
+    setTimeout(() => {
+      this._ackTimer.delete(st);
+      this.sendCtrl({ t: 'ack', i: st.meta.i, upto: st.written }).catch(() => {});
+    }, 0);
+  }
+
+  _maybeFinish(st) {
+    if (st.finished || st.finishing || st.expectedSha === null || st.written < st.n) return;
+    st.finishing = true;
+    st.chain = st.chain.then(() => {
+      const ok = toHex(st.hasher.digest()) === st.expectedSha;
+      return this._finish(st, ok, ok ? '' : 'sha256');
+    });
+  }
+
+  async _finish(st, ok, reason) {
+    if (st.finished) return;
+    st.finished = true;
+    let result = null;
+    try {
+      const sink = await this._sink(st);
+      if (ok) result = await sink.close();
+      else sink.abort?.();
+    } catch (e) {
+      ok = false;
+      reason = 'save: ' + (e?.message || e);
+    }
+    this.files.delete(st.meta.i);
+    this.emit('fileDone', { file: st.meta, ok, reason, result });
+    await this.sendCtrl({ t: 'done', i: st.meta.i, ok, reason });
+  }
+
+  onClosed() {
+    for (const st of this.files.values()) {
+      if (!st.finished && st.started) {
+        st.sinkP?.then((s) => s.abort?.()).catch(() => {});
+        this.emit('fileDone', { file: st.meta, ok: false, reason: 'closed' });
+      }
+    }
+    this.files.clear();
+  }
+}
