@@ -13,8 +13,8 @@ describe('candidate descriptions in connection details', () => {
     expect(describeCandidate({ candidateType: 'relay', address: '51.158.147.206', protocol: 'udp' })).toBe('relay v4 udp');
   });
   it('prints a pair with its checks', () => {
-    expect(pairText({ local: 'mdns udp', remote: 'host v4 192.168 udp', state: 'failed', nominated: false, sent: 9, recv: 0 }))
-      .toBe('mdns udp > host v4 192.168 udp: failed, sent 9 got 0');
+    expect(pairText({ local: 'mdns udp', remote: 'host v4 192.168 udp', state: 'failed', nominated: false, sent: 9, recv: 0, got: 4 }))
+      .toBe('mdns udp > host v4 192.168 udp: failed, checks sent 9 answered 0, checks received 4');
     expect(pairText({ local: 'relay v4 udp', remote: 'srflx v4 udp', state: 'succeeded', nominated: true }))
       .toBe('relay v4 udp > srflx v4 udp: succeeded, in use');
   });

@@ -45,7 +45,7 @@ export function describeCandidate(c = {}) {
 }
 
 export function pairText(p) {
-  const tries = p.sent != null ? `, sent ${p.sent} got ${p.recv ?? 0}` : '';
+  const tries = p.sent != null ? `, checks sent ${p.sent} answered ${p.recv ?? 0}, checks received ${p.got ?? 0}` : '';
   return `${p.local} > ${p.remote}: ${p.state}${p.nominated ? ', in use' : ''}${tries}`;
 }
 
@@ -64,6 +64,7 @@ function readPairs(stats) {
     nominated: !!(r.nominated && r.state === 'succeeded'),
     sent: r.requestsSent,
     recv: r.responsesReceived,
+    got: r.requestsReceived,
   })).sort((a, b) => rank(a) - rank(b)).slice(0, 12);
 }
 
