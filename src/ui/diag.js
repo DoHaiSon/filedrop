@@ -1,7 +1,7 @@
 // "Connection details": what each device tried while connecting, with a Copy button,
 // so someone whose devices can't connect can see why (or send the text to whoever helps them).
 import { onDiag, summary, xferText } from '../diag.js';
-import { relayReport } from '../ice.js';
+import { relayReport, staticTurn } from '../ice.js';
 import { bind, t } from '../i18n/index.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
@@ -13,20 +13,31 @@ function chips(counts) {
     h('span', { class: 'dchip' + (counts[k] ? ' on' : '') }, label, h('b', { text: String(counts[k] || 0) }))));
 }
 
+function configuredRelays(env = import.meta.env || {}) {
+  const names = [];
+  if (env.VITE_ICE_URL) names.push('Cloudflare');
+  const fixed = staticTurn(env);
+  if (fixed.length) names.push(fixed[0].urls[0].replace(/^turns?:/, '').replace(/[:?].*$/, ''));
+  return names;
+}
+
 export function diagPanel() {
   const body = h('div', { class: 'diag-body' });
-  const copy = h('button', { class: 'btn small', type: 'button' }, icon('copy', 15), h('span', { t: 'diag.copy' }));
+  const copy = h('button', { class: 'btn small', type: 'button' }, icon('copy', 16), h('span', { t: 'diag.copy' }));
   copy.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(summary()); bind(copy.lastChild, 'diag.copied'); }
     catch { bind(copy.lastChild, 'r.copyfail'); }
     setTimeout(() => bind(copy.lastChild, 'diag.copy'), 2000);
   });
-  const el = h('details', { class: 'diag' },
-    h('summary', {}, icon('wifi', 16), h('span', { t: 'diag.title' })),
+  // Styled like the other cards: a heading with its blue icon, a chevron that turns.
+  const el = h('details', { class: 'card diag' },
+    h('summary', { class: 'card-title' }, icon('wifi', 20), h('span', { t: 'diag.title' }), h('span', { class: 'diag-chev' }, icon('chevron', 18))),
     body, h('div', { class: 'diag-actions' }, copy));
   // Which of our own relays this browser could reach when the page opened.
   const relays = () => {
-    const list = relayReport();
+    let list = relayReport();
+    // Before the first connection nothing has been checked yet: list what the site has.
+    if (!list.length) list = configuredRelays().map((name) => ({ name, ok: null }));
     if (!list.length) return h('span', { t: 'diag.relays.none' });
     return h('span', { class: 'diag-chips' }, ...list.map((r) => h('span', { class: 'dchip' + (r.ok ? ' on' : '') },
       r.name, ' ', h('span', { t: r.ok ? 'diag.relays.ok' : r.ok === false ? 'diag.relays.fail' : 'diag.relays.unknown' }),

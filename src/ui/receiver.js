@@ -5,7 +5,7 @@ import { ReceiverSession } from '../transfer.js';
 import { net } from '../net.js';
 import { routePill } from './route.js';
 import { diagPanel } from './diag.js';
-import { canStreamToDisk, openSink, triggerDownload, isSafari, cleanLeftovers } from '../storage.js';
+import { canStreamToDisk, openSink, triggerDownload, cleanLeftovers } from '../storage.js';
 import { deviceName, formatBytes, formatCode } from '../device.js';
 import { bind, errorText, setText } from '../i18n/index.js';
 import { h, progressBar, copyText } from './dom.js';
@@ -35,8 +35,6 @@ export async function runReceiver(root) {
   const stat = status('busy', 'r.status.connecting');
 
   cleanLeftovers();
-  const saveInfo = h('p', { class: 'muted', t: 'r.save.memory' });
-  const saveExtra = h('p', { class: 'muted small', hidden: canStreamToDisk() || !isSafari(), t: 'r.save.safari' });
 
   const senders = h('div', { class: 'senders' });
   const empty = h('div', { class: 'empty' }, icon('devices', 28), h('p', { t: 'r.empty' }));
@@ -52,7 +50,6 @@ export async function runReceiver(root) {
       ),
       h('div', { class: 'stack' },
         h('div', { class: 'card devices' }, h('h2', { class: 'card-title' }, icon('devices', 20), h('span', { t: 'r.devices' })), empty, senders),
-        h('div', { class: 'card savecard' }, h('h2', { class: 'card-title' }, icon('folder', 20), h('span', { t: 'r.save.title' })), saveInfo, saveExtra),
       ),
     ),
     diagPanel(),

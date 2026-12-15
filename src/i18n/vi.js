@@ -25,9 +25,6 @@ export default {
   'r.qrnote': 'Mã này dùng được tới khi bạn đóng hoặc tải lại trang. Nhiều thiết bị có thể gửi cùng lúc.',
   'r.devices': 'Thiết bị đã kết nối',
   'r.empty': 'Chưa có thiết bị nào kết nối.',
-  'r.save.title': 'File được lưu ở đâu',
-  'r.save.memory': "Tệp lưu vào Tải về khi nhận xong.",
-  'r.save.safari': "Trên Safari, mỗi tệp nên dưới 1 GB.",
 
   'card.connecting': 'Thiết bị mới đang kết nối…',
   'card.unknown': 'Thiết bị không rõ tên',

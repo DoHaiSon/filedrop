@@ -25,9 +25,6 @@ export default {
   'r.qrnote': 'This code works until you close or reload this page. Several devices can send at the same time.',
   'r.devices': 'Connected devices',
   'r.empty': 'No device connected yet.',
-  'r.save.title': 'Where files go',
-  'r.save.memory': "Files save to Downloads when they finish.",
-  'r.save.safari': "On Safari, keep each file under 1 GB.",
 
   'card.connecting': 'New device connecting…',
   'card.unknown': 'Unknown device',
