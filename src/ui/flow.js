@@ -2,8 +2,7 @@
 // sending side, both ways when a device does both. They are drawn on a canvas, frame by
 // frame, and the transfer rate shows in three ways at once: how fast they move, how long
 // their tails are and how many there are. A trickle is a few short, slow arrows; 10 Mb/s
-// and up is a dense stream of long, fast streaks. Flat strokes in the page's accent colour,
-// no gradients. "Down" is the bottom of the screen as held, so the canvas is resized
+// and up is a dense stream of long, fast streaks. Flat strokes, no gradients. "Down" is the bottom of the screen as held, so the canvas is resized
 // whenever the window turns between portrait and landscape.
 const FAST = 10e6; // bits per second at which everything reaches its top value
 const SLOW_PX = 24; // px per second while a transfer waits for data
@@ -17,7 +16,7 @@ let level = 0; // 0..1, eased toward target
 let target = 0;
 let raf = 0;
 let lastT = 0;
-let color = '#2563eb';
+let colors = { down: '#2563eb', up: '#ea580c' }; // receive blue, send orange
 let colorAt = 0;
 let streaks = [];
 let w = 0, hgt = 0, dpr = 1;
@@ -78,9 +77,10 @@ function frame(t) {
   const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0;
   lastT = t;
   level += (target - level) * Math.min(1, dt * 2.5); // speeds up and slows down smoothly
-  if (t - colorAt > 1000) { // follows the theme and the send/receive colour
+  if (t - colorAt > 1000) { // follows the theme: receiving arrows blue, sending orange
     colorAt = t;
-    color = getComputedStyle(document.body).getPropertyValue('--accent').trim() || color;
+    const cs = getComputedStyle(document.documentElement);
+    colors = { down: cs.getPropertyValue('--recv').trim() || colors.down, up: cs.getPropertyValue('--send').trim() || colors.up };
   }
   const quiet = reduced();
   const v = (SLOW_PX + (FAST_PX - SLOW_PX) * level) * (quiet ? QUIET : 1);
@@ -90,25 +90,31 @@ function frame(t) {
   if (streaks.length > n) streaks.length = n;
 
   ctx.clearRect(0, 0, w, hgt);
-  ctx.strokeStyle = color;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.globalAlpha = 0.16 + level * 0.1;
   ctx.lineWidth = 2.5;
-  ctx.beginPath();
   for (const s of streaks) {
     const step = v * s.jitter * dt;
     s.y += s.up ? -step : step;
     const len = tail * s.jitter;
     if (s.up ? s.y < -len - 12 : s.y > hgt + len + 12) Object.assign(s, newStreak(s.up ? hgt + 12 : -12));
-    const d = s.up ? -1 : 1; // the head points the way it moves
-    ctx.moveTo(s.x, s.y - d * len);
-    ctx.lineTo(s.x, s.y);
-    ctx.moveTo(s.x - 7, s.y - d * 7);
-    ctx.lineTo(s.x, s.y);
-    ctx.lineTo(s.x + 7, s.y - d * 7);
   }
-  ctx.stroke();
+  for (const up of [false, true]) { // one path per colour
+    ctx.strokeStyle = up ? colors.up : colors.down;
+    ctx.beginPath();
+    for (const s of streaks) {
+      if (s.up !== up) continue;
+      const len = tail * s.jitter;
+      const d = up ? -1 : 1; // the head points the way it moves
+      ctx.moveTo(s.x, s.y - d * len);
+      ctx.lineTo(s.x, s.y);
+      ctx.moveTo(s.x - 7, s.y - d * 7);
+      ctx.lineTo(s.x, s.y);
+      ctx.lineTo(s.x + 7, s.y - d * 7);
+    }
+    ctx.stroke();
+  }
   raf = requestAnimationFrame(frame);
 }
 
