@@ -3,6 +3,11 @@
 // images (1200 x 630 PNG), drawn from an SVG template at build time with the Inter font
 // kept next to this file (SIL Open Font License, see fonts/LICENSE-Inter.txt).
 import { basename } from 'node:path';
+import { createHash } from 'node:crypto';
+
+// A short content hash on the image address, so X and WhatsApp fetch a new picture
+// whenever it changes instead of showing the copy they cached.
+const hashOf = (s) => createHash('sha256').update(s).digest('hex').slice(0, 10);
 
 const FONTS = ['Inter-Bold.otf', 'Inter-Medium.otf'].map((f) => new URL('./fonts/' + f, import.meta.url).pathname);
 
@@ -51,35 +56,41 @@ function wrap(text, max) {
   return lines;
 }
 
+// Everything that matters sits in the centre square (x 300 to 900), because WhatsApp,
+// iMessage and some chat apps crop the picture to a square, and X trims the top and
+// bottom. The phone and laptop drawings sit wholly outside that square, so a crop
+// removes them cleanly instead of cutting them in half.
 export function previewSvg(page, siteLabel) {
   const p = PAGES[page];
-  const head = wrap(p.heading, 22);
-  const sub = wrap(p.sub, 44);
-  const headY = 300;
-  const subY = headY + head.length * 72 + 16;
-  const text = (lines, x, y, step, attrs) => lines.map((l, k) => `<text x="${x}" y="${y + k * step}" ${attrs}>${esc(l)}</text>`).join('');
+  const head = wrap(p.heading, 18);
+  const sub = wrap(p.sub, 34);
+  const headY = 318 - (head.length - 1) * 32;
+  const subY = headY + (head.length - 1) * 64 + 58;
+  const text = (lines, y, step, attrs) => lines.map((l, k) => `<text x="600" y="${y + k * step}" text-anchor="middle" ${attrs}>${esc(l)}</text>`).join('');
   // Flat colours only, like the site: light card, blue mark, dark text.
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <rect width="1200" height="630" fill="#e9edf2"/>
   <rect x="40" y="40" width="1120" height="550" rx="44" fill="#ffffff" stroke="#d5dbe3" stroke-width="2"/>
-  <g transform="translate(96 104)">
-    <rect width="88" height="88" rx="22" fill="#2563eb"/>
-    <g transform="translate(16 16) scale(2.33)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(560 76)">
+    <rect width="80" height="80" rx="20" fill="#2563eb"/>
+    <g transform="translate(14 14) scale(2.17)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
       <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>
     </g>
   </g>
-  <text x="208" y="166" font-family="Inter" font-weight="700" font-size="56" fill="#0b1018">File Drop</text>
-  ${text(head, 96, headY, 72, 'font-family="Inter" font-weight="700" font-size="64" fill="#0b1018"')}
-  ${text(sub, 96, subY, 40, 'font-family="Inter" font-weight="500" font-size="30" fill="#4b5462"')}
-  <text x="96" y="556" font-family="Inter" font-weight="500" font-size="26" fill="#2563eb">${esc(siteLabel)}</text>
-  <g transform="translate(790 190)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <text x="600" y="206" text-anchor="middle" font-family="Inter" font-weight="700" font-size="34" fill="#2563eb">File Drop</text>
+  ${text(head, headY, 64, 'font-family="Inter" font-weight="700" font-size="56" fill="#0b1018"')}
+  ${text(sub, subY, 38, 'font-family="Inter" font-weight="500" font-size="27" fill="#4b5462"')}
+  <text x="600" y="548" text-anchor="middle" font-family="Inter" font-weight="500" font-size="24" fill="#6b7482">${esc(siteLabel)}</text>
+  <g transform="translate(104 225)" fill="none" stroke-linecap="round" stroke-linejoin="round">
     <rect x="0" y="0" width="100" height="180" rx="20" fill="#eef3ff" stroke="#2563eb" stroke-width="6"/>
     <rect x="22" y="52" width="56" height="56" rx="6" fill="#ffffff" stroke="#0b1018" stroke-width="4"/>
     <path d="M31 61h12v12H31zM57 61h12v12H57zM31 87h12v12H31zM58 89h4M64 97h5" stroke="#0b1018" stroke-width="4"/>
-    <path d="M118 90h52M156 74l16 16-16 16" stroke="#16a34a" stroke-width="8"/>
-    <rect x="192" y="30" width="140" height="96" rx="10" fill="#eef3ff" stroke="#2563eb" stroke-width="6"/>
-    <path d="M176 146h172" stroke="#2563eb" stroke-width="8"/>
-    <path d="M262 58v36M248 80l14 14 14-14" stroke="#2563eb" stroke-width="6"/>
+    <path d="M122 90h40M150 76l14 14-14 14" stroke="#16a34a" stroke-width="7"/>
+  </g>
+  <g transform="translate(930 255)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="20" y="0" width="140" height="96" rx="10" fill="#eef3ff" stroke="#2563eb" stroke-width="6"/>
+    <path d="M4 116h172" stroke="#2563eb" stroke-width="8"/>
+    <path d="M90 28v36M76 50l14 14 14-14" stroke="#2563eb" stroke-width="6"/>
   </g>
 </svg>`;
 }
@@ -100,7 +111,7 @@ export function seo({ site }) {
       const page = pageOf(ctx.filename);
       if (!page) return html;
       const p = PAGES[page];
-      const image = `${base}og/${page}.png`;
+      const image = `${base}og/${page}.png?v=${hashOf(previewSvg(page, label))}`;
       const tags = [
         `<link rel="canonical" href="${urlOf(page)}">`,
         `<meta property="og:type" content="website">`,
@@ -109,6 +120,8 @@ export function seo({ site }) {
         `<meta property="og:description" content="${esc(p.description)}">`,
         `<meta property="og:url" content="${urlOf(page)}">`,
         `<meta property="og:image" content="${image}">`,
+        `<meta property="og:image:secure_url" content="${image}">`,
+        `<meta property="og:image:type" content="image/png">`,
         `<meta property="og:image:width" content="1200">`,
         `<meta property="og:image:height" content="630">`,
         `<meta property="og:image:alt" content="${esc(p.heading)}">`,
@@ -116,6 +129,7 @@ export function seo({ site }) {
         `<meta name="twitter:title" content="${esc(p.title)}">`,
         `<meta name="twitter:description" content="${esc(p.description)}">`,
         `<meta name="twitter:image" content="${image}">`,
+        `<meta name="twitter:image:alt" content="${esc(p.heading)}">`,
         `<meta name="author" content="Do Hai Son">`,
       ];
       if (page === 'index') {

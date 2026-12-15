@@ -3,7 +3,7 @@ import { createIdentity } from '../crypto.js';
 import { SenderSession } from '../transfer.js';
 import { net } from '../net.js';
 import { routeTag } from './route.js';
-import { deviceName, formatBytes, formatCode } from '../device.js';
+import { deviceName, deviceTag, formatBytes, formatCode } from '../device.js';
 import { bind, errorText, setText, t } from '../i18n/index.js';
 import { h, progressBar } from './dom.js';
 import { icon } from './icons.js';
@@ -42,7 +42,8 @@ async function connect(root, target) {
   try {
     const identity = await createIdentity();
     ({ channel } = await net.connectSender(target.sessionId));
-    session = new SenderSession(channel, { identity, expectedKeyHash: target.keyHash, name: deviceName() });
+    const tag = await deviceTag(target.keyHash).catch(() => '');
+    session = new SenderSession(channel, { identity, expectedKeyHash: target.keyHash, name: deviceName(), opts: { deviceTag: tag } });
     const code = await session.start();
     window.addEventListener('pagehide', () => session.leave());
     session.on('closed', () => { setStatus('bad', 's.closed'); work.hidden = true; codeBox.hidden = true; });

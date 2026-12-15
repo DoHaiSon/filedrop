@@ -101,23 +101,40 @@ export async function runReceiver(root) {
   };
 
   const sessions = new Set();
+  // Cards by the sender's device tag: when the same browser scans again, its new
+  // connection takes over the card it had, instead of showing as a second device.
+  const byDevice = new Map();
   window.addEventListener('pagehide', () => { for (const s of sessions) s.leave(); });
   const onChannel = (channel) => {
     const session = new ReceiverSession(channel, { identity, name: deviceName() });
     sessions.add(session);
-    const card = senderCard();
+    let card = senderCard();
+    card.session = session; card.busy = 0;
     empty.hidden = true;
     senders.prepend(card.el);
-    session.on('ready', ({ code, peerName }) => {
+    const mine = () => card.session === session;
+    session.on('ready', ({ code, peerName, peerDevice }) => {
+      const old = peerDevice && byDevice.get(peerDevice);
+      if (old && old !== card && old.busy === 0) {
+        // Same browser as an earlier card that is idle or gone: reuse that card.
+        const prev = old.session;
+        card.el.remove();
+        card = old;
+        card.session = session; card.busy = 0;
+        card.revive();
+        senders.prepend(card.el);
+        if (prev && prev !== session && !prev.closed) prev.leave();
+      }
+      if (peerDevice) byDevice.set(peerDevice, card);
       card.ready(peerName, code);
-      channel.route?.().then((r) => r && card.route(r));
+      channel.route?.().then((r) => r && mine() && card.route(r));
     });
     session.on('offer', (offer) => { dialogQueue.push({ offer, session, card }); showNext(); });
-    session.on('fileStart', ({ file }) => { active++; card.start(file); });
+    session.on('fileStart', ({ file }) => { active++; card.busy++; card.start(file); });
     session.on('progress', ({ file, bytes }) => card.progress(file, bytes));
-    session.on('fileDone', (d) => { active = Math.max(0, active - 1); card.done(d); });
-    session.on('error', (e) => card.note('card.error', { msg: () => errorText(e) }));
-    session.on('closed', () => { sessions.delete(session); card.closed(); });
+    session.on('fileDone', (d) => { active = Math.max(0, active - 1); card.busy = Math.max(0, card.busy - 1); card.done(d); });
+    session.on('error', (e) => { if (mine()) card.note('card.error', { msg: () => errorText(e) }); });
+    session.on('closed', () => { sessions.delete(session); if (mine()) card.closed(); });
     session.start().catch((e) => session.fail(e));
   };
 
@@ -183,7 +200,14 @@ function senderCard() {
       files.prepend(li);
     },
     note(key, params) { notes.hidden = false; bind(notes, key, params); },
+    revive() {
+      el.classList.remove('gone');
+      el.querySelectorAll('.gonebadge').forEach((b) => b.remove());
+      notes.hidden = true;
+      title.replaceChildren(); bind(title, 'card.connecting');
+    },
     closed() {
+      if (el.classList.contains('gone')) return;
       el.classList.add('gone');
       prog.hidden = true;
       setText(current, '');

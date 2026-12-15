@@ -48,9 +48,13 @@ WebRTC needs a signalling relay so the two browsers can find each other. File Dr
 - Every browser saves a received file through its normal download, so it lands in Downloads (or wherever the browser asks).
 - While a session is open, files wait for their Download button in the browser's private storage (OPFS) where available, otherwise in memory. Closing the tab clears them, and anything a crashed tab left behind is cleared on the next visit. On Safari, files under 1 GB are best.
 
+### Same browser, one card
+
+A sender keeps a random id in `localStorage` and sends the receiver a tag made from that id and the receiver's key hash, so a second scan from the same browser takes over its earlier card instead of showing as a new device. Browsers never expose MAC or local IP addresses, so this works per browser, not per physical device, and different receivers can't link the same browser.
+
 ### Sharing and search
 
-`tools/og/plugin.js` runs during `npm run build`. It adds a canonical link, description, Open Graph and Twitter card tags to each page, structured data to the home page, writes `sitemap.xml` and `robots.txt`, and draws the 1200 x 630 share images in `og/` from an SVG template with [resvg](https://github.com/yisibl/resvg-js). Set `VITE_SITE_URL` when the site lives somewhere other than `https://dohaison.github.io/filedrop/`. The Inter font in `tools/og/fonts/` is under the SIL Open Font License.
+`tools/og/plugin.js` runs during `npm run build`. It adds a canonical link, description, Open Graph and Twitter card tags to each page, structured data to the home page, writes `sitemap.xml` and `robots.txt`, and draws the 1200 x 630 share images in `og/` from an SVG template (all text inside the centre square, so a square crop on WhatsApp or iMessage keeps it, and a content hash on the image address so apps fetch new versions) with [resvg](https://github.com/yisibl/resvg-js). Set `VITE_SITE_URL` when the site lives somewhere other than `https://dohaison.github.io/filedrop/`. The Inter font in `tools/og/fonts/` is under the SIL Open Font License.
 
 ### Security
 

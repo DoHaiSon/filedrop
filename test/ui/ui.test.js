@@ -71,6 +71,29 @@ describe('receiver page', () => {
     expect(root.querySelector('.sender .files li.ok').textContent).toContain('báo cáo.pdf');
   });
 
+  it('a second scan from the same browser reuses its card, another browser gets its own', async () => {
+    const root = document.getElementById('app');
+    await runReceiver(root);
+    const target = parseReceiverLink(root.querySelector('input.link').value);
+    await until(() => root.querySelector('.status').textContent.includes('Ready to receive'));
+    const join = async (tag, name) => {
+      const [phone, page] = channelPair();
+      hooks.onChannel(page);
+      const s = new SenderSession(phone, { identity: await createIdentity(), expectedKeyHash: target.keyHash, name, opts: { deviceTag: tag } });
+      await s.start();
+      return s;
+    };
+    const first = await join('aaa', 'Safari · iPhone');
+    await until(() => root.querySelectorAll('.sender h3')[0]?.textContent === 'Safari · iPhone');
+    first.leave();
+    await until(() => root.querySelector('.sender.gone'));
+    await join('aaa', 'Safari · iPhone');
+    await until(() => !root.querySelector('.sender.gone'));
+    expect(root.querySelectorAll('.sender').length).toBe(1);
+    await join('bbb', 'Chrome · Windows');
+    await until(() => root.querySelectorAll('.sender').length === 2);
+  });
+
   it('a rejected batch shows on the sender card', async () => {
     const root = document.getElementById('app');
     await runReceiver(root);

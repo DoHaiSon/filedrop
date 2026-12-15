@@ -90,6 +90,7 @@ class Session extends Emitter {
 
   async _handshake() {
     const hello = { v: 1, role: this.role, pub: toB64url(this.identity.pub), name: this.name };
+    if (this.opts.deviceTag) hello.dev = String(this.opts.deviceTag).slice(0, 64);
     const peerHello = new Promise((resolve, reject) => {
       this._helloWaiter = resolve;
       setTimeout(() => reject(codedError('timeout', 'No response from the other device')), this.opts.helloTimeoutMs);
@@ -104,7 +105,8 @@ class Session extends Emitter {
     try { ph = await peerHello; } finally { clearInterval(timer); }
     if (ph.v !== 1 || ph.role === this.role || typeof ph.pub !== 'string') throw codedError('handshake', 'Invalid handshake');
     const peerPub = fromB64url(ph.pub);
-    return { peerPub, peerName: String(ph.name || '').slice(0, 64) };
+    const peerDevice = typeof ph.dev === 'string' ? ph.dev.slice(0, 64) : '';
+    return { peerPub, peerName: String(ph.name || '').slice(0, 64), peerDevice };
   }
 
   async _incoming(u8) {
@@ -399,11 +401,12 @@ export class ReceiverSession extends Session {
   }
 
   async start() {
-    const { peerPub, peerName } = await this._handshake();
+    const { peerPub, peerName, peerDevice } = await this._handshake();
     this.keys = await deriveSession(this.identity, peerPub, 'receiver', this.opts.extractableKeys);
     this._startHeartbeat();
     this.peerName = peerName;
-    this.emit('ready', { code: this.keys.code, peerName });
+    this.peerDevice = peerDevice;
+    this.emit('ready', { code: this.keys.code, peerName, peerDevice });
     return this.keys.code;
   }
 

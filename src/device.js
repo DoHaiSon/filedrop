@@ -35,3 +35,24 @@ export function formatBytes(n, lang = currentLang()) {
 export function formatCode(code) {
   return code ? code.slice(0, 3) + ' ' + code.slice(3) : '';
 }
+
+// A random id kept in this browser, so a receiver can tell that a second scan came from
+// the same browser. Browsers never reveal MAC or local IP addresses, so this is per
+// browser, not per physical device. The receiver only ever sees a tag mixed with its
+// own session key, so two different receivers cannot match the same browser.
+const DEVICE_KEY = 'file-drop.device-id';
+let pageId = '';
+export function deviceId() {
+  const fresh = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  try {
+    let id = globalThis.localStorage?.getItem(DEVICE_KEY);
+    if (!id || !/^[0-9a-f]{32}$/.test(id)) { id = fresh(); globalThis.localStorage?.setItem(DEVICE_KEY, id); }
+    return id;
+  } catch { return pageId || (pageId = fresh()); }
+}
+
+export async function deviceTag(receiverKeyHash) {
+  const data = new TextEncoder().encode('file-drop device v1|' + deviceId() + '|' + String(receiverKeyHash));
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+  return [...d.subarray(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
