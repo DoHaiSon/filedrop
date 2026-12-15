@@ -160,7 +160,7 @@ const TOUR_KEY = 'file-drop.tour-3';
 const DEMO = typeof location !== 'undefined' && (new URLSearchParams(location.search).has('demo') || import.meta.env.VITE_FLOW_PREVIEW === '1' || import.meta.env.VITE_DEMO === '1');
 // The ?demo page always shows the guide, so a recording starts the way a first visit does.
 let tourClosed = false; // pressed Got it on this page (the demo forgets it on reload)
-function tourDone() { if (tourClosed) return true; if (DEMO) return false; try { return globalThis.localStorage?.getItem(TOUR_KEY) === '1'; } catch { return true; } }
+function tourDone() { if (DEMO) return tourClosed; try { return globalThis.localStorage?.getItem(TOUR_KEY) === '1'; } catch { return true; } }
 function markTourDone() { tourClosed = true; try { globalThis.localStorage?.setItem(TOUR_KEY, '1'); } catch { /* ignore */ } }
 
 // The page switches modes in place (no reload, no change of address); main.js says how.
