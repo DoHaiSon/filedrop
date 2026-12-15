@@ -1,135 +1,57 @@
 <p align="center">
-  <img src="docs/logo.svg" width="88" height="88" alt="File Drop logo">
+  <img src="docs/logo.svg" width="80" height="80" alt="File Drop logo">
 </p>
 
 <h1 align="center">File Drop</h1>
 
 <p align="center">
-  <b>Send files straight from one browser to another by scanning a QR code.</b><br>
-  End-to-end encrypted · no account · no upload · works on phones and computers
-</p>
-
-<p align="center">
-  <a href="https://dohaison.github.io/filedrop/"><img alt="Live demo" src="https://img.shields.io/badge/demo-live-2563eb?style=flat-square&logo=googlechrome&logoColor=white"></a>
-  <a href="https://github.com/DoHaiSon/filedrop/actions/workflows/pages.yml"><img alt="Build and deploy" src="https://img.shields.io/github/actions/workflow/status/DoHaiSon/filedrop/pages.yml?branch=master&style=flat-square&label=build%20%26%20deploy"></a>
-  <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue?style=flat-square"></a>
-  <a href="https://github.com/DoHaiSon/filedrop/commits/master"><img alt="Last commit" src="https://img.shields.io/github/last-commit/DoHaiSon/filedrop?style=flat-square"></a>
-  <a href="https://github.com/DoHaiSon/filedrop"><img alt="Code size" src="https://img.shields.io/github/languages/code-size/DoHaiSon/filedrop?style=flat-square"></a>
-</p>
-
-<p align="center">
-  <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-ES2022-f7df1e?style=flat-square&logo=javascript&logoColor=black">
-  <img alt="Vite" src="https://img.shields.io/badge/Vite-7-646cff?style=flat-square&logo=vite&logoColor=white">
-  <img alt="WebRTC" src="https://img.shields.io/badge/WebRTC-PeerJS-333333?style=flat-square&logo=webrtc&logoColor=white">
-  <img alt="Web Crypto" src="https://img.shields.io/badge/crypto-AES--256--GCM-15803d?style=flat-square">
-  <img alt="Tests: Vitest" src="https://img.shields.io/badge/tests-Vitest-6e9f18?style=flat-square&logo=vitest&logoColor=white">
-  <img alt="9 languages" src="https://img.shields.io/badge/languages-9-ea580c?style=flat-square">
-</p>
-
-<p align="center">
+  Scan a QR code, send files straight from one browser to another.<br>
   <a href="https://dohaison.github.io/filedrop/"><b>Open File Drop</b></a> ·
+  <a href="https://dohaison.github.io/filedrop/?demo">Try the demo</a> ·
   <a href="https://dohaison.github.io/filedrop/how.html">How it works</a> ·
   <a href="https://dohaison.github.io/filedrop/security.html">Security</a> ·
   <a href="https://dohaison.github.io/filedrop/faq.html">FAQ</a>
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="File Drop on a computer and a phone: receive, send, and the security page" width="100%">
+  <a href="https://github.com/DoHaiSon/filedrop/actions/workflows/pages.yml"><img alt="Build and deploy" src="https://img.shields.io/github/actions/workflow/status/DoHaiSon/filedrop/pages.yml?branch=master&style=flat-square&label=deploy"></a>
+  <a href="https://dohaison.github.io/filedrop/"><img alt="Live" src="https://img.shields.io/badge/site-live-0060df?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue?style=flat-square"></a>
+  <img alt="WebRTC" src="https://img.shields.io/badge/WebRTC-PeerJS-333333?style=flat-square&logo=webrtc&logoColor=white">
+  <img alt="AES-256-GCM" src="https://img.shields.io/badge/E2E-AES--256--GCM-15803d?style=flat-square">
+  <img alt="9 languages" src="https://img.shields.io/badge/languages-9-ea580c?style=flat-square">
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" alt="Receiving three files in File Drop: scan, accept, transfer, download" width="100%">
 </p>
 
 ## Features
 
-| | |
-|---|---|
-| ⚡ **Direct** | Files go device to device over WebRTC. On the same Wi-Fi or Ethernet they never leave your network. |
-| 🔒 **Encrypted end to end** | Fresh ECDH keys per session, AES-256-GCM per chunk, SHA-256 check per file, 6-digit code to rule out a man in the middle. |
-| ♾️ **No size limit** | Chrome and Edge on computers write straight to a folder you choose. |
-| 👥 **Many senders** | One QR code takes files from any number of devices at once. |
-| 🌐 **9 languages** | English, Tiếng Việt, Español, Français, Deutsch, Português, 日本語, 한국어, 简体中文. |
-| 🌓 **Light and dark** | Follows the system, on phones and computers. |
-| 📶 **Speed meter** | Live upload and download speed in the header, and which path the connection uses. |
+- ⚡ **Direct:** device to device over WebRTC, same network first, then direct, then a relay.
+- 🔒 **End-to-end encrypted:** fresh keys every session and a 6-digit code to compare.
+- ♾️ **No account, no upload, no size limit.**
+- 👥 **Many senders at once** to one QR code.
+- 🌐 **9 languages**, light and dark mode, phones and computers.
 
-## How it works
+## Use it
 
-1. Open File Drop on the receiving device. It shows a QR code and a link, and the page stays open.
-2. Scan the code (or open the link) on the sending device. Both screens show the same 6-digit code.
-3. Pick files and send. The receiver confirms each batch, and the files go straight from one browser to the other over WebRTC.
+1. Open File Drop on the device that should **receive**. It shows a QR code.
+2. Scan it with the device that has the files and pick them.
+3. Check that both screens show the same code, then accept.
 
-Several devices can send to one receiver at the same time. Reloading the receiver gives a new QR code and new keys.
-
-## Security
-
-- Each session creates fresh ECDH P-256 keys in the browser. HKDF-SHA-256 derives one AES-256-GCM key per direction.
-- The QR link carries a 16-byte hash of the receiver's public key, so a relay that swaps the key is detected and the sender stops.
-- Both screens show a 6-digit code derived from both public keys, to rule out anyone in the middle.
-- Every chunk is encrypted and bound to its file and position (header as AAD, nonce from file index and counter). Every file is checked with SHA-256 before it is kept.
-- The part of the link after `#` is never sent to a server. The production build ships a strict Content Security Policy.
-
-## Relay
-
-WebRTC needs a signalling relay so the two browsers can find each other. File Drop uses the free public PeerJS relay (`wss://0.peerjs.com`) by default. It never sees file contents, but it is run by a third party and may be slow or unavailable. To use your own [PeerServer](https://github.com/peers/peerjs-server), set `VITE_RELAY_URL` at build time (for example `wss://relay.example.com/myapp`). The CSP follows that setting.
-
-## Connecting across networks
-
-WebRTC tries the same network first, then a direct path over the internet, then a relay (TURN). Both screens show which one it used. Many university and office Wi-Fi networks need the relay. To set up your own (Cloudflare or ExpressTURN) and test it from your browser, see [docs/relays.md](docs/relays.md).
-
-## Speed meter
-
-While files are moving, the header shows the upload and download speed of that transfer. The page sends nothing extra to measure the network, and the meter hides when the transfer ends.
-
-## Storage
-
-- Chrome and Edge on computers: the receiver picks a folder once per session and files are written straight to disk.
-- Other browsers: each file is held in memory and downloaded when complete, so very large files depend on free memory. On Safari, files under 1 GB are best.
-
-## Development
+## Develop
 
 ```
 npm install
-npm run dev            # local dev server
-npm test               # unit and UI tests
-npm run test:e2e       # real WebRTC transfers between two Node peers over a local relay
-npm run build          # production build in dist/
-npm run build:preview  # preview build with a simulated connection, in dist-preview/
+npm run dev
+npm test
 ```
 
-`VITE_BASE` sets the base path (default `./`, which works under any GitHub Pages sub-path).
+Build, deploy, project layout and security details: [docs/development.md](docs/development.md). Setting up a TURN relay: [docs/relays.md](docs/relays.md).
 
-## Deploy to GitHub Pages
+## Licence and disclaimer
 
-1. Push this folder to a GitHub repository (this one is [DoHaiSon/filedrop](https://github.com/DoHaiSon/filedrop)).
-2. In the repository settings, under Pages, set Source to "GitHub Actions".
-3. Optional: add a repository variable `RELAY_URL` to use your own relay.
+Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/). Free software under the [GNU GPL v3](LICENSE).
 
-`.github/workflows/pages.yml` runs the tests, builds and deploys on every push to `master` (or `main`). The site is then served at `https://<user>.github.io/<repo>/`, for this repository https://dohaison.github.io/filedrop/.
-
-## Project layout
-
-```
-src/crypto.js       keys, HKDF, AES-GCM frames, verification code
-src/framing.js      frame header, nonces, chunk sizes
-src/transfer.js     protocol: hello, offer/accept, windowed chunks, resend, SHA-256 check
-src/peer.js         PeerJS relay and data channel wrapper
-src/storage.js      folder writing or in-memory download
-src/i18n/           translations (en.js is the reference; every language has the same keys)
-src/ui/             site shell, receiver and sender screens, styles, icons
-src/page.js         entry for how.html, security.html and faq.html
-cloudflare/         optional Worker that hands out Cloudflare TURN credentials
-docs/               logo and screenshots for this README
-src/preview/        simulated other device for the preview build
-test/               unit, UI (jsdom) and end-to-end WebRTC tests
-```
-
-## Copyright and licence
-
-Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/).
-
-File Drop is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE) for the full text.
-
-Third-party parts keep their own licences: [PeerJS](https://github.com/peers/peerjs), [qrcode](https://github.com/soldair/node-qrcode) and [@noble/hashes](https://github.com/paulmillr/noble-hashes) (MIT), and icons from [Lucide](https://lucide.dev) (ISC).
-
-## Disclaimer
-
-File Drop is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and non-infringement (see sections 15 and 16 of the GPLv3).
-
-You are responsible for the files you send and receive with File Drop and for using them lawfully, including copyright and privacy law where you live. The author is not liable for any loss of data, damage or misuse arising from the use of this software or of the public PeerJS relay it connects to by default.
+Provided "as is", without warranty of any kind. You are responsible for the files you send and receive and for using them lawfully. The author is not liable for any loss, damage or misuse.
