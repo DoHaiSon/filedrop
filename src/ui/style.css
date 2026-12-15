@@ -511,3 +511,8 @@ dialog.confirm { background: color-mix(in srgb, var(--bg) 82%, #fff 18%); -webki
 @media (prefers-reduced-motion: reduce) { .routepill { animation: none; } }
 /* Line the main blocks up with the floating header */
 .workspace, #site-footer > .foot { max-width: 1120px; }
+/* Intro without the lead line and mode label */
+.intro .chips { margin-top: 22px; }
+.intro .modes { margin-top: 30px; }
+.foot .disclaimer { text-align: center; }
+@media (max-width: 640px) { .intro .chips { margin-top: 16px; } .intro .modes { margin-top: 20px; } }

@@ -232,14 +232,12 @@ export function setRole(next) {
   document.documentElement.dataset.role = next;
   const bar = document.getElementById('role');
   bar.className = 'modebar';
-  // The top of the app: what it is (title, one line for this mode, four facts), then the
-  // Receive/Send choice right under it, then the mode's own workspace in <main>.
+  // The top of the app: the title and four facts, then the Receive/Send choice right
+  // under it, then the mode's own workspace in <main>.
   bar.replaceChildren(h('div', { class: 'wrap intro' },
     h('h1', { class: 'intro-title', t: 'r.hero.title' }),
-    h('p', { class: 'lead', t: next === 'sender' ? 's.hero.text' : 'r.hero.text' }),
     h('ul', { class: 'chips' }, [['lock', 'chip.e2e'], ['noaccount', 'chip.noacc'], ['infinity', 'chip.nolimit'], ['users', 'chip.multi']]
       .map(([ic, k]) => h('li', { class: 'chip' }, icon(ic, 16), h('span', { t: k })))),
-    h('p', { class: 'mode-label', t: 'mode.label' }),
     h('nav', { class: 'modes', tattr: { 'aria-label': 'mode.label' } }, modeTile('receiver', next === 'receiver'), modeTile('sender', next === 'sender'))));
   if (!tourDone()) tour(bar);
   updateTitle();

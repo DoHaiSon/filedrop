@@ -10,7 +10,6 @@ export default {
   'title.sender': 'Gửi file',
 
   'r.hero.title': 'Gửi file giữa các thiết bị của bạn. Trực tiếp.',
-  'r.hero.text': 'Quét mã bằng thiết bị đang có file. File đi thẳng tới trình duyệt này và được mã hóa đầu cuối. Không tài khoản, không tải lên máy chủ, không giới hạn dung lượng.',
   'chip.e2e': 'Mã hóa đầu cuối',
   'chip.noacc': 'Không cần tài khoản',
   'chip.nolimit': 'Không giới hạn dung lượng',
@@ -60,7 +59,6 @@ export default {
   'dlg.decline': 'Từ chối',
 
   's.hero.title': 'Gửi file',
-  's.hero.text': 'Quét mã QR trên thiết bị nhận bằng camera, hoặc dán link của thiết bị đó vào ô dưới đây.',
   's.link.placeholder': 'Dán link của máy nhận',
   's.connect': 'Kết nối',
   's.badlink': 'Link chưa đúng. Hãy sao chép link hiện dưới mã QR trên thiết bị nhận.',
@@ -154,7 +152,7 @@ export default {
   'theme.toLight': 'Chuyển sang giao diện sáng',
   'theme.toDark': 'Chuyển sang giao diện tối',
   'footer.source': 'Mã nguồn',
-  'footer.disclaimer': 'Miễn trừ trách nhiệm: File Drop được cung cấp “nguyên trạng”, không kèm bất kỳ bảo đảm nào. Bạn chịu trách nhiệm về các file mình gửi và nhận, và về việc sử dụng chúng đúng pháp luật. Tác giả không chịu trách nhiệm cho bất kỳ mất mát, thiệt hại hay việc sử dụng sai mục đích nào phát sinh từ việc dùng ứng dụng.',
+  'footer.disclaimer': 'Cung cấp “nguyên trạng”, không bảo hành. Bạn tự chịu trách nhiệm về tệp mình gửi và nhận.',
   'err.network.hint': 'Thường là do mạng của hai thiết bị chặn kết nối trực tiếp, ví dụ một máy dùng 4G và máy kia dùng Wi-Fi trường học hoặc công ty. Bạn thử cho cả hai cùng một mạng Wi-Fi rồi quét lại.',
   'faq.6.q': 'Máy gửi báo không kết nối được. Tôi nên làm gì?',
   'faq.6.a': 'Nhiều khả năng mạng của hai thiết bị đang chặn kết nối trực tiếp, ví dụ một máy dùng 4G và máy kia dùng Wi-Fi trường học hoặc công ty. Bạn cho cả hai cùng một mạng Wi-Fi rồi quét lại. Nếu bạn tự chạy một bản riêng, bạn có thể thêm máy chủ TURN qua cổng 443 (xem README).',

@@ -158,7 +158,7 @@ describe('languages', () => {
     expect(root.querySelector('input.link').value).toBe(link);
     expect(document.querySelector('#site-header .mainnav').textContent).toContain('Hỏi đáp');
     await setLang('ja');
-    expect(document.querySelector('#role .mode-label').textContent).toBe('このデバイスで何をしますか？');
+    expect(document.querySelector('#role .modes').getAttribute('aria-label')).toBe('このデバイスで何をしますか？');
     await setLang('en');
   });
 });
@@ -197,7 +197,7 @@ describe('footer', () => {
     expect(foot.querySelector('a[rel~=license]').getAttribute('href')).toBe('https://github.com/DoHaiSon/filedrop/blob/master/LICENSE');
     expect(foot.querySelector('a[rel~=license]').textContent).toBe('GPLv3');
     expect(foot.querySelector('.navlink')).toBe(null); // no page links in the footer
-    expect(foot.querySelector('.disclaimer').textContent).toMatch(/^Disclaimer: File Drop is provided/);
+    expect(foot.querySelector('.disclaimer').textContent).toMatch(/^Provided “as is”, without warranty/);
   });
 });
 

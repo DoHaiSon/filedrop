@@ -10,7 +10,6 @@ export default {
   'title.sender': 'Send files',
 
   'r.hero.title': 'Send files between your devices. Directly.',
-  'r.hero.text': 'Scan the code with the device that has the files. They travel straight to this browser, end-to-end encrypted. No account, no upload, no size limit.',
   'chip.e2e': 'End-to-end encrypted',
   'chip.noacc': 'No account',
   'chip.nolimit': 'No size limit',
@@ -60,7 +59,6 @@ export default {
   'dlg.decline': 'Decline',
 
   's.hero.title': 'Send files',
-  's.hero.text': 'Scan the QR code on the receiving device with your camera, or paste its link below.',
   's.link.placeholder': 'Paste the receiver link',
   's.connect': 'Connect',
   's.badlink': "That link doesn't look right. Copy the link shown under the QR code on the receiving device.",
@@ -154,7 +152,7 @@ export default {
   'theme.toLight': 'Switch to light mode',
   'theme.toDark': 'Switch to dark mode',
   'footer.source': 'Source code',
-  'footer.disclaimer': 'Disclaimer: File Drop is provided “as is”, without warranty of any kind. You are responsible for the files you send and receive and for using them lawfully. The author is not liable for any loss, damage or misuse arising from its use.',
+  'footer.disclaimer': 'Provided “as is”, without warranty. You are responsible for what you send and receive.',
   'err.network.hint': 'This usually means the two networks block a direct connection, for example mobile data on one device and a university or office Wi-Fi on the other. Try putting both devices on the same Wi-Fi, then scan again.',
   'faq.6.q': 'The sender says it can\'t connect. What can I do?',
   'faq.6.a': 'The two networks are probably blocking a direct connection, for example mobile data on one device and a university or office Wi-Fi on the other. Put both devices on the same Wi-Fi and scan again. If you run your own copy, you can add a TURN server on port 443 (see the README).',
