@@ -92,4 +92,8 @@ export default {
   'footer.source': 'Quellcode',
   'footer.license': 'Veröffentlicht unter der Lizenz {license}.',
   'footer.disclaimer': 'Haftungsausschluss: File Drop wird „wie besehen“ und ohne jede Gewährleistung bereitgestellt. Sie sind für die Dateien verantwortlich, die Sie senden und empfangen, und für deren rechtmäßige Nutzung. Der Autor haftet nicht für Verluste, Schäden oder Missbrauch, die aus der Nutzung entstehen.',
+  'speed.test': 'Mit einem kurzen Download-Test gemessen',
+  'speed.measuring': 'Wird gemessen…',
+  'speed.tap': 'Tippen, um erneut zu messen',
+  'err.network.hint': 'Meist blockieren die beiden Netze eine direkte Verbindung, etwa mobile Daten auf dem einen Gerät und das WLAN einer Uni oder Firma auf dem anderen. Verbinden Sie beide Geräte mit demselben WLAN und scannen Sie erneut.',
 };

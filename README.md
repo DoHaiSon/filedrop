@@ -24,6 +24,18 @@ Several devices can send to one receiver at the same time. Reloading the receive
 
 WebRTC needs a signalling relay so the two browsers can find each other. File Drop uses the free public PeerJS relay (`wss://0.peerjs.com`) by default. It never sees file contents, but it is run by a third party and may be slow or unavailable. To use your own [PeerServer](https://github.com/peers/peerjs-server), set `VITE_RELAY_URL` at build time (for example `wss://relay.example.com/myapp`). The CSP follows that setting.
 
+## Connecting across networks
+
+The devices first try a direct WebRTC connection, using Google's and PeerJS's public STUN servers to find each other. When the two networks block that (for example mobile data on one device and a strict university or office Wi-Fi on the other), WebRTC falls back to PeerJS's free public TURN servers, which relay the data (still end-to-end encrypted) over UDP port 3478. Some networks block that too. For those, set a repository variable `ICE_SERVERS` to a JSON list of your own servers, for example a TURN server on port 443 over TLS:
+
+```json
+[{"urls": "turns:turn.example.com:443?transport=tcp", "username": "user", "credential": "secret"}]
+```
+
+## Speed meter
+
+The header shows download and upload speed. During a transfer both are the real traffic of that transfer. Otherwise download comes from a 2.5-second test against `speedtest.bin`, an 8 MB file of random bytes made at build time and served next to the page, and upload is WebRTC's own estimate once the two devices are connected. A static site has nowhere to upload to, so upload shows "—" until then. Tap the meter to test download again.
+
 ## Storage
 
 - Chrome and Edge on computers: the receiver picks a folder once per session and files are written straight to disk.

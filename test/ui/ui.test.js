@@ -38,9 +38,10 @@ describe('receiver page', () => {
     const root = document.getElementById('app');
     await runReceiver(root);
     expect(document.documentElement.dataset.role).toBe('receiver');
-    expect(document.title).toBe('⬇ Receive files · File Drop');
+    expect(document.title).toBe('File Drop');
     expect(document.querySelector('#role .mode.active').textContent).toContain('Receive');
-    expect(document.querySelector('#role .mode.active').getAttribute('href')).toBe('#');
+    expect(document.querySelector('#role .mode.active').tagName).toBe('BUTTON');
+    expect(document.querySelector('#role .mode.active').getAttribute('aria-pressed')).toBe('true');
     expect(root.querySelector('.qr svg')).not.toBeNull();
     const link = root.querySelector('input.link').value;
     const target = parseReceiverLink(link);
@@ -91,8 +92,8 @@ describe('sender page', () => {
     runSender(root, null);
     expect(document.documentElement.dataset.role).toBe('sender');
     expect(document.querySelector('#role .mode.active').textContent).toContain('Send');
-    expect(document.querySelector('#role .mode:not(.active)').getAttribute('href')).toBe('#');
-    expect(document.title).toBe('⬆ Send files · File Drop');
+    expect(document.querySelector('#role .mode:not(.active)').textContent).toContain('Receive');
+    expect(document.title).toBe('File Drop');
     const input = root.querySelector('input.link');
     input.value = 'https://example.com/khong-phai-link';
     root.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
@@ -150,7 +151,7 @@ describe('languages', () => {
     await until(() => document.documentElement.lang === 'vi');
     expect(root.querySelector('.status').textContent).toContain('Sẵn sàng nhận');
     expect(document.querySelector('#role .mode.active').textContent).toContain('Nhận file về thiết bị này');
-    expect(document.title).toBe('⬇ Nhận file · File Drop');
+    expect(document.title).toBe('File Drop');
     expect(document.getElementById('lang-foot').value).toBe('vi');
     expect(document.querySelector('#site-footer a[rel~=author]').getAttribute('href')).toBe('https://dohaison.github.io/');
     expect(document.getElementById('site-footer').textContent).toContain('Tác giả: Do Hai Son');
@@ -191,5 +192,32 @@ describe('footer', () => {
     expect(foot.querySelector('a[rel~=license]').getAttribute('href')).toBe('https://github.com/DoHaiSon/filedrop/blob/master/LICENSE');
     expect(foot.querySelector('a[rel~=license]').textContent).toBe('Licensed under GPLv3.');
     expect(foot.querySelector('.disclaimer').textContent).toMatch(/^Disclaimer: File Drop is provided/);
+  });
+});
+
+describe('mode switch', () => {
+  it('asks the page to switch without a link, and only for the other mode', async () => {
+    const { setRole, onModeChoose } = await import('../../src/ui/site.js');
+    const picked = [];
+    onModeChoose((m) => picked.push(m));
+    setRole('receiver');
+    const hashBefore = location.hash;
+    document.querySelector('#role .mode.active').click();
+    document.querySelector('#role .mode:not(.active)').click();
+    expect(picked).toEqual(['sender']);
+    expect(location.hash).toBe(hashBefore);
+  });
+});
+
+describe('guide', () => {
+  it('closes when the page is scrolled', async () => {
+    localStorage.clear();
+    const { setRole } = await import('../../src/ui/site.js');
+    setRole('receiver');
+    expect(document.querySelector('.tour')).not.toBeNull();
+    window.scrollY = 200;
+    window.dispatchEvent(new Event('scroll'));
+    expect(document.querySelector('.tour')).toBeNull();
+    window.scrollY = 0;
   });
 });

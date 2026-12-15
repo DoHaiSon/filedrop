@@ -92,4 +92,8 @@ export default {
   'footer.source': '源代码',
   'footer.license': '以 {license} 许可证发布。',
   'footer.disclaimer': '免责声明：File Drop 按“原样”提供，不附带任何形式的保证。您需对自己发送和接收的文件及其合法使用负责。对于因使用本应用而产生的任何损失、损害或滥用，作者概不负责。',
+  'speed.test': '通过一次简短的下载测试测得',
+  'speed.measuring': '正在测量…',
+  'speed.tap': '点按重新测量',
+  'err.network.hint': '这通常是因为两边的网络阻止了直接连接，例如一台设备用移动数据，另一台用学校或公司的 Wi-Fi。请让两台设备连接同一个 Wi-Fi 后再扫码。',
 };

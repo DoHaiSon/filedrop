@@ -1,16 +1,20 @@
-// Network speed shown in the header. Nothing extra is downloaded or uploaded to measure it:
-// - during a transfer: the real bytes going out (upload) and coming in (download) per second;
-// - while connected but idle: WebRTC's own estimate of the outgoing bandwidth;
-// - otherwise: download speed from how fast this page's own files arrived (Resource Timing),
-//   or the browser's estimate (navigator.connection.downlink) where it has one.
+// Network speed shown in the header.
+// - During a transfer: the real bytes going out (upload) and coming in (download) per second.
+// - Download otherwise: a short test that downloads part of speedtest.bin, a file of random
+//   bytes served next to the page (same site, nothing third-party), for at most 2.5 s.
+//   It runs once after the page loads and again when the meter is tapped.
+// - Upload otherwise: WebRTC's own estimate of the outgoing bandwidth while connected to the
+//   other device. A static site has nowhere to upload to, so before that it shows "—".
 const listeners = new Set();
 const bytes = { up: 0, down: 0 };
 const last = { up: 0, down: 0 };
 const live = { up: 0, down: 0 };      // bits per second, smoothed
 const lastSeen = { up: 0, down: 0 };  // time the last bytes moved
 const est = { up: null, down: null }; // bits per second, or null
+const estSrc = { up: 'est', down: 'test' };
 const estimators = new Set();
 let timer = null;
+let measuring = false;
 
 export function countBytes(dir, n) {
   bytes[dir] += n;
@@ -34,25 +38,56 @@ export function onSpeed(cb) {
 
 export function snapshot() {
   const now = Date.now();
-  const pick = (d) => (now - lastSeen[d] < 2500 && live[d] > 0 ? { bps: live[d], src: 'live' } : est[d] ? { bps: est[d], src: 'est' } : { bps: null, src: 'none' });
+  const pick = (d) => {
+    if (now - lastSeen[d] < 2500 && live[d] > 0) return { bps: live[d], src: 'live' };
+    if (d === 'down' && measuring) return { bps: est.down, src: 'measuring' };
+    if (est[d]) return { bps: est[d], src: estSrc[d] };
+    return { bps: null, src: 'none' };
+  };
   return { up: pick('up'), down: pick('down') };
 }
 
-function pageDownload() {
+function emit() {
+  const s = snapshot();
+  for (const cb of listeners) cb(s);
+}
+
+const TEST_FILE = 'speedtest.bin';
+const TEST_MS = 2500;
+
+// Download test. Skipped while a transfer is running (the live figure is shown then).
+export async function measureDownload(force = false, { url = TEST_FILE, fetchImpl = globalThis.fetch } = {}) {
+  if (measuring || typeof fetchImpl !== 'function') return null;
+  if (Date.now() - lastSeen.down < 2500) return null;
+  if (!force && globalThis.navigator?.connection?.saveData) return null;
+  measuring = true;
+  emit();
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  let got = 0, t0 = 0, t1 = 0;
   try {
-    const entries = performance.getEntriesByType?.('resource') || [];
-    let best = null;
-    for (const e of entries) {
-      const ms = e.responseEnd - e.responseStart;
-      if (e.transferSize > 20000 && ms > 5) {
-        const bps = (e.transferSize * 8) / (ms / 1000);
-        if (!best || e.transferSize > best.size) best = { size: e.transferSize, bps };
+    const target = typeof document !== 'undefined' ? new URL(url, document.baseURI) : new URL(url, 'http://localhost/');
+    target.searchParams.set('t', String(Date.now()));
+    const res = await fetchImpl(target.href, { cache: 'no-store', signal: ctrl?.signal });
+    if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+    const reader = res.body.getReader();
+    const stop = setTimeout(() => ctrl?.abort(), TEST_MS + 1500);
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const now = performance.now();
+        if (!t0) { t0 = now; continue; } // time from the first chunk, so the wait for the first byte doesn't count
+        got += value.byteLength;
+        t1 = now;
+        if (now - t0 > TEST_MS) { ctrl?.abort(); break; }
       }
-    }
-    if (best) return best.bps;
-  } catch { /* no Resource Timing */ }
-  const c = globalThis.navigator?.connection;
-  return c?.downlink ? c.downlink * 1e6 : null;
+    } finally { clearTimeout(stop); }
+  } catch { /* aborted or failed: use what arrived */ }
+  measuring = false;
+  const secs = (t1 - t0) / 1000;
+  if (got > 64 * 1024 && secs > 0.05) est.down = (got * 8) / secs;
+  emit();
+  return est.down;
 }
 
 let tick = 0;
@@ -65,13 +100,11 @@ function step() {
     if (Date.now() - lastSeen[d] > 2500) live[d] = 0;
   }
   if (tick++ % 2 === 0) {
-    if (est.down == null || tick % 10 === 1) est.down = pageDownload() ?? est.down;
     for (const fn of estimators) {
-      Promise.resolve().then(fn).then((r) => { if (r?.up) est.up = r.up; if (r?.down) est.down = r.down; }).catch(() => {});
+      Promise.resolve().then(fn).then((r) => { if (r?.up) est.up = r.up; }).catch(() => {});
     }
   }
-  const s = snapshot();
-  for (const cb of listeners) cb(s);
+  emit();
 }
 
 function start() {
@@ -89,5 +122,5 @@ export function formatBps(bps) {
 }
 
 // For tests.
-export function _reset() { clearInterval(timer); timer = null; tick = 0; for (const d of ['up', 'down']) { bytes[d] = last[d] = live[d] = lastSeen[d] = 0; est[d] = null; } estimators.clear(); listeners.clear(); }
+export function _reset() { clearInterval(timer); timer = null; tick = 0; measuring = false; for (const d of ['up', 'down']) { bytes[d] = last[d] = live[d] = lastSeen[d] = 0; est[d] = null; } estimators.clear(); listeners.clear(); }
 export function _step() { step(); }

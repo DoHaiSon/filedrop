@@ -8,6 +8,21 @@ import { codedError } from './transfer.js';
 
 const DEFAULT_RELAY = 'wss://0.peerjs.com/';
 
+// STUN finds each device's public address; TURN relays the (still end-to-end encrypted) data
+// when the two networks block a direct path, e.g. mobile data against a university Wi-Fi.
+// These are PeerJS's free public servers. VITE_ICE_SERVERS (JSON, an RTCIceServer list) adds
+// your own, for example a TURN server on port 443 over TLS, which gets through strict firewalls.
+const DEFAULT_ICE = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+];
+
+export function iceServers(extra = import.meta.env?.VITE_ICE_SERVERS) {
+  let more = [];
+  try { if (extra) more = [].concat(JSON.parse(extra)); } catch { /* ignore a bad value */ }
+  return [...more, ...DEFAULT_ICE];
+}
+
 export function relayOptions(url = import.meta.env?.VITE_RELAY_URL || DEFAULT_RELAY) {
   const u = new URL(url);
   const secure = u.protocol === 'wss:' || u.protocol === 'https:';
@@ -18,6 +33,7 @@ export function relayOptions(url = import.meta.env?.VITE_RELAY_URL || DEFAULT_RE
     path: u.pathname || '/',
     key: u.searchParams.get('key') || 'peerjs',
     debug: 0,
+    config: { iceServers: iceServers() },
   };
 }
 
@@ -78,6 +94,11 @@ function whenOpen(conn, ms = 30000) {
     const t = setTimeout(() => reject(codedError('direct', 'Could not open a direct connection')), ms);
     conn.on('open', () => { clearTimeout(t); resolve(conn); });
     conn.on('error', (e) => { clearTimeout(t); reject(e); });
+    // Fail as soon as WebRTC gives up on every path, instead of waiting for the timeout.
+    const pc = conn.peerConnection;
+    pc?.addEventListener?.('iceconnectionstatechange', () => {
+      if (pc.iceConnectionState === 'failed') { clearTimeout(t); reject(codedError('direct', 'No network path between the devices')); }
+    });
   });
 }
 

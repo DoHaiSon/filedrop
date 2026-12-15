@@ -23,6 +23,16 @@ export default defineConfig(({ mode }) => {
     base: env.VITE_BASE || './',
     build: { target: 'es2022', sourcemap: false },
     plugins: [{
+      // speedtest.bin: 8 MB of random bytes for the header's download test (random so
+      // nothing on the way can compress it). Made at build time, not kept in the repo.
+      name: 'speedtest-file',
+      generateBundle() {
+        const size = 8 * 1024 * 1024;
+        const buf = new Uint8Array(size);
+        for (let i = 0; i < size; i += 65536) globalThis.crypto.getRandomValues(buf.subarray(i, i + 65536));
+        this.emitFile({ type: 'asset', fileName: 'speedtest.bin', source: buf });
+      },
+    }, {
       // Preview build: swap the PeerJS transport for an in-page simulation.
       name: 'preview-peer',
       enforce: 'pre',

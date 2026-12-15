@@ -2,7 +2,7 @@
 import { LANGUAGES, currentLang, setLang, onLangChange, t } from '../i18n/index.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
-import { onSpeed, formatBps } from '../speed.js';
+import { onSpeed, formatBps, measureDownload } from '../speed.js';
 
 let role = 'receiver';
 const AUTHOR_NAME = 'Do Hai Son';
@@ -38,11 +38,11 @@ function speedMeter() {
     return { el, val };
   };
   const down = row('down'), up = row('up');
-  const box = h('div', { class: 'speed', role: 'status', tattr: { 'aria-label': 'speed.label' } }, down.el, up.el);
+  const box = h('button', { class: 'speed', type: 'button', tattr: { 'aria-label': 'speed.label', title: 'speed.tap' }, onclick: () => measureDownload(true) }, down.el, up.el);
   const show = (r, part, dirKey) => {
-    r.val.textContent = formatBps(part.bps) ?? '—';
+    r.val.textContent = part.src === 'measuring' ? '…' : formatBps(part.bps) ?? '—';
     r.el.dataset.src = part.src;
-    r.el.title = t(dirKey) + ': ' + t(part.src === 'live' ? 'speed.live' : part.src === 'est' ? 'speed.est' : 'speed.none');
+    r.el.title = t(dirKey) + ': ' + t({ live: 'speed.live', test: 'speed.test', est: 'speed.est', measuring: 'speed.measuring' }[part.src] || 'speed.none');
   };
   let lastS = null;
   const render = (s) => { lastS = s; show(down, s.down, 'speed.down'); show(up, s.up, 'speed.up'); };
@@ -51,10 +51,12 @@ function speedMeter() {
   return box;
 }
 
+function toTop(e) { e.preventDefault(); globalThis.scrollTo?.({ top: 0, behavior: 'smooth' }); }
+
 export function buildShell() {
   const header = document.getElementById('site-header');
   header.replaceChildren(h('div', { class: 'wrap bar-inner' },
-    h('a', { href: '#', class: 'brand', 'aria-label': 'File Drop' }, h('span', { class: 'logo' }, icon('zap', 18)), h('span', { text: 'File Drop' })),
+    h('a', { href: '#', class: 'brand', 'aria-label': 'File Drop', onclick: toTop }, h('span', { class: 'logo' }, icon('zap', 18)), h('span', { text: 'File Drop' })),
     h('nav', { class: 'mainnav' },
       scrollLink('how', 'nav.how', 'navlink'), scrollLink('security', 'nav.security', 'navlink'), scrollLink('faq', 'nav.faq', 'navlink')),
     speedMeter(),
@@ -80,7 +82,7 @@ export function buildShell() {
   );
 
   document.getElementById('site-footer').replaceChildren(h('div', { class: 'wrap foot' },
-    h('div', {}, h('a', { href: '#', class: 'brand small' }, h('span', { class: 'logo' }, icon('zap', 16)), h('span', { text: 'File Drop' })),
+    h('div', {}, h('a', { href: '#', class: 'brand small', onclick: toTop }, h('span', { class: 'logo' }, icon('zap', 16)), h('span', { text: 'File Drop' })),
       h('p', { class: 'muted', t: 'footer.text' }),
       h('p', { class: 'muted author' }, h('span', { t: 'footer.author' }), ': ',
         h('a', { href: AUTHOR_URL, rel: 'author noopener', target: '_blank', text: AUTHOR_NAME })),
@@ -94,7 +96,7 @@ export function buildShell() {
 }
 
 function updateTitle() {
-  document.title = (role === 'receiver' ? '⬇ ' + t('title.receiver') : '⬆ ' + t('title.sender')) + ' · File Drop';
+  document.title = 'File Drop';
   const m = document.querySelector('meta[name="description"]');
   if (m) m.setAttribute('content', t('meta.description'));
 }
@@ -103,13 +105,17 @@ const TOUR_KEY = 'file-drop.tour-2';
 function tourDone() { try { return globalThis.localStorage?.getItem(TOUR_KEY) === '1'; } catch { return true; } }
 function markTourDone() { try { globalThis.localStorage?.setItem(TOUR_KEY, '1'); } catch { /* ignore */ } }
 
+// The page switches modes in place (no reload, no change of address); main.js says how.
+let chooseMode = () => {};
+export function onModeChoose(fn) { chooseMode = fn; }
+
 function modeTile(kind, active) {
   const recv = kind === 'receiver';
-  return h('a', {
-    href: recv ? '#' : '#send',
+  return h('button', {
+    type: 'button',
     class: 'mode ' + (recv ? 'mode-recv' : 'mode-send') + (active ? ' active' : ''),
-    'aria-current': active ? 'page' : null,
-    onclick: markTourDone,
+    'aria-pressed': active ? 'true' : 'false',
+    onclick: () => { markTourDone(); if (!active) chooseMode(kind); },
   },
   h('span', { class: 'mode-icon' }, icon(recv ? 'receive' : 'send', 26)),
   h('span', { class: 'mode-text' },
@@ -121,7 +127,14 @@ function modeTile(kind, active) {
 // A first-visit guide: a pointer moves between the two choices and "taps" each one,
 // with a short note under them. It shows once per browser.
 function tour(bar) {
-  const close = () => { markTourDone(); bar.classList.remove('touring'); guide.remove(); bubble.remove(); };
+  const close = () => {
+    markTourDone(); bar.classList.remove('touring'); guide.remove(); bubble.remove();
+    removeEventListener('scroll', onScroll);
+  };
+  // Scrolling the page also dismisses the guide: the visitor has moved on.
+  const startY = globalThis.scrollY || 0;
+  const onScroll = () => { if (Math.abs((globalThis.scrollY || 0) - startY) > 40) close(); };
+  addEventListener('scroll', onScroll, { passive: true });
   const guide = h('div', { class: 'tour-pointer', 'aria-hidden': 'true' }, h('span', { class: 'ripple' }), icon('pointer', 30));
   const bubble = h('div', { class: 'tour', role: 'note' },
     h('strong', { t: 'tour.title' }),

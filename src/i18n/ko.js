@@ -92,4 +92,8 @@ export default {
   'footer.source': '소스 코드',
   'footer.license': '{license} 라이선스로 배포됩니다.',
   'footer.disclaimer': '면책 조항: File Drop은 어떠한 보증도 없이 “있는 그대로” 제공됩니다. 주고받는 파일과 그 파일의 적법한 사용에 대한 책임은 사용자에게 있습니다. 작성자는 이 앱의 사용으로 발생하는 손실, 손해 또는 오용에 대해 책임지지 않습니다.',
+  'speed.test': '짧은 다운로드 테스트로 측정',
+  'speed.measuring': '측정 중…',
+  'speed.tap': '탭하여 다시 측정',
+  'err.network.hint': '대개 두 네트워크가 직접 연결을 막을 때 생깁니다. 예를 들어 한 기기는 모바일 데이터, 다른 기기는 학교나 회사 Wi-Fi인 경우입니다. 두 기기를 같은 Wi-Fi에 연결한 뒤 다시 스캔해 보세요.',
 };

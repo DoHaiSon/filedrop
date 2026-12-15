@@ -1,7 +1,8 @@
+import { measureDownload } from './speed.js';
 import './ui/style.css';
 import { parseReceiverLink } from './id.js';
 import { detectLang, setLang, errorText, bind } from './i18n/index.js';
-import { buildShell, setRole } from './ui/site.js';
+import { buildShell, setRole, onModeChoose } from './ui/site.js';
 import { runReceiver } from './ui/receiver.js';
 import { runSender } from './ui/sender.js';
 import { h } from './ui/dom.js';
@@ -9,34 +10,59 @@ import { h } from './ui/dom.js';
 const PREVIEW = import.meta.env.MODE === 'preview';
 const root = document.getElementById('app');
 
-// Only these fragments choose a screen; anything else is left alone.
-const isRoute = (hash) => hash === '' || hash === '#' || hash === '#send' || !!parseReceiverLink(hash);
+// One page for both modes. Each mode is built the first time it is shown and then kept,
+// so switching back and forth keeps the QR code, connected devices and transfers running.
+const views = { receiver: null, sender: null };
+let senderTarget = null;
 
-async function route() {
-  const hash = location.hash;
-  if (hash === '#send') return runSender(root, null);
-  const target = parseReceiverLink(hash);
-  if (target) return runSender(root, target);
-  return runReceiver(root).catch((e) => {
-    root.replaceChildren(h('div', { class: 'wrap' }, h('p', { class: 'warn', t: ['err.start', { msg: () => errorText(e) }] })));
-  });
+function view(mode) {
+  if (!views[mode]) {
+    const el = h('div', { class: 'view', 'data-view': mode });
+    root.append(el);
+    views[mode] = el;
+    const run = mode === 'receiver' ? runReceiver(el) : Promise.resolve(runSender(el, senderTarget));
+    Promise.resolve(run).catch((e) => {
+      el.replaceChildren(h('div', { class: 'wrap' }, h('p', { class: 'warn', t: ['err.start', { msg: () => errorText(e) }] })));
+    });
+  }
+  return views[mode];
+}
+
+function show(mode) {
+  const el = view(mode);
+  for (const v of Object.values(views)) if (v) v.hidden = v !== el;
+  setRole(mode);
+}
+
+// A receiver link (from the QR code) opens the sender, connected to that receiver. The
+// fragment is then removed, so the address stays the plain page address.
+function takeLink() {
+  const target = parseReceiverLink(location.hash);
+  const legacySend = location.hash === '#send';
+  if (target || legacySend) history.replaceState(null, '', location.pathname + location.search);
+  if (target) {
+    // A new link replaces any earlier sender view.
+    views.sender?.remove();
+    views.sender = null;
+    senderTarget = target;
+  }
+  return target || legacySend ? 'sender' : null;
 }
 
 async function start() {
   await setLang(detectLang());
   buildShell();
-  // Every role switch starts fresh: a new receiver page means a new QR and new keys.
-  // The preview re-renders instead, because the claude.ai frame may not allow reload.
-  window.addEventListener('hashchange', () => {
-    if (!isRoute(location.hash)) return;
-    if (PREVIEW) { scrollTo(0, 0); route(); } else location.reload();
-  });
+  onModeChoose((mode) => { show(mode); scrollTo({ top: 0, behavior: 'smooth' }); });
   if (!globalThis.crypto?.subtle || (!PREVIEW && !globalThis.RTCPeerConnection)) {
     setRole('receiver');
     root.replaceChildren(h('div', { class: 'wrap' }, bind(h('p', { class: 'warn' }), 'err.unsupported')));
     return;
   }
-  route();
+  // A link pasted into the address bar while the page is open.
+  window.addEventListener('hashchange', () => { const m = takeLink(); if (m) show(m); });
+  show(takeLink() || 'receiver');
+  // One short download test once the page has settled (see src/speed.js).
+  setTimeout(() => measureDownload(), 1500);
 }
 
 start();

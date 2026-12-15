@@ -54,6 +54,7 @@ async function connect(root, target) {
     );
   } catch (e) {
     setStatus('bad', 'card.error', { msg: () => errorText(e) });
+    if (e?.code === 'direct' || e?.code === 'connTimeout') conn.append(h('p', { class: 'muted small', t: 'err.network.hint' }));
     session?.close();
     conn.append(h('button', { class: 'btn primary', type: 'button', t: 's.retry', onclick: () => connect(root, target) }));
     return;

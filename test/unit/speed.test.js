@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { countBytes, snapshot, formatBps, onSpeed, _reset, _step } from '../../src/speed.js';
+import { countBytes, snapshot, formatBps, onSpeed, measureDownload, _reset } from '../../src/speed.js';
 
 describe('speed meter', () => {
   beforeEach(() => _reset());
@@ -27,10 +27,18 @@ describe('speed meter', () => {
     vi.useRealTimers();
   });
 
-  it('uses the browser estimate when idle', () => {
-    Object.defineProperty(globalThis.navigator, 'connection', { value: { downlink: 20 }, configurable: true });
-    _step();
-    expect(snapshot().down).toEqual({ bps: 20e6, src: 'est' });
-    delete globalThis.navigator.connection;
+  it('measures download with a timed test file', async () => {
+    let n = 0;
+    const chunk = new Uint8Array(256 * 1024);
+    const body = { getReader: () => ({ read: async () => { await new Promise((r) => setTimeout(r, 20)); return n++ < 6 ? { done: false, value: chunk } : { done: true }; } }) };
+    const fetchImpl = async (url, opts) => { expect(url).toMatch(/speedtest\.bin\?t=/); expect(opts.cache).toBe('no-store'); return { ok: true, body }; };
+    const bps = await measureDownload(true, { fetchImpl });
+    expect(bps).toBeGreaterThan(1e6);
+    expect(snapshot().down.src).toBe('test');
+  });
+
+  it('keeps no figure when the test fails', async () => {
+    await measureDownload(true, { fetchImpl: async () => ({ ok: false, status: 404 }) });
+    expect(snapshot().down).toEqual({ bps: null, src: 'none' });
   });
 });

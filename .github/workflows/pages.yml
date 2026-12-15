@@ -66,6 +66,8 @@ jobs:
         env:
           # Optional: set a repository variable RELAY_URL to use your own PeerJS server.
           VITE_RELAY_URL: ${{ vars.RELAY_URL }}
+          # Optional: a repository variable ICE_SERVERS (JSON list) adds your own STUN/TURN servers.
+          VITE_ICE_SERVERS: ${{ vars.ICE_SERVERS }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

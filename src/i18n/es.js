@@ -92,4 +92,8 @@ export default {
   'footer.source': 'Código fuente',
   'footer.license': 'Publicado bajo la licencia {license}.',
   'footer.disclaimer': 'Aviso legal: File Drop se ofrece «tal cual», sin garantía de ningún tipo. Usted es responsable de los archivos que envía y recibe y de usarlos conforme a la ley. El autor no se hace responsable de ninguna pérdida, daño o uso indebido derivado de su uso.',
+  'speed.test': 'Medida con una breve prueba de descarga',
+  'speed.measuring': 'Midiendo…',
+  'speed.tap': 'Toca para medir de nuevo',
+  'err.network.hint': 'Suele ocurrir cuando las dos redes bloquean la conexión directa, por ejemplo datos móviles en un dispositivo y la Wi-Fi de una universidad u oficina en el otro. Conecta ambos a la misma Wi-Fi y vuelve a escanear.',
 };
