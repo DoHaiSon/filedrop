@@ -63,7 +63,7 @@ export default {
   's.closed': 'Disconnected from the receiver. Scan the QR code again to continue.',
   's.pick.title': 'Choose files to send',
   's.pick.btn': 'Choose files',
-  's.pick.drop': 'or drag and drop them here',
+  's.pick.drop': 'or drag and drop them here', 's.remove': 'Remove',
   's.send': 'Send',
   's.sendn': 'Send {n} file(s) · {size}',
   's.queuen': 'Add {n} file(s) to the queue · {size}', 's.upnext': 'Up next', 's.queued': '{n} files', 'diag.sending': 'Sending',

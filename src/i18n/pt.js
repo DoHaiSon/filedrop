@@ -30,7 +30,7 @@ export default {
   's.connecting': 'Conectando ao receptor…', 's.connected': 'Conectado a {name}', 's.receiver': 'o receptor',
   's.code': 'Código de verificação', 's.codehint': 'O receptor mostra o mesmo código. Se for diferente, não envie nada.',
   's.retry': 'Tentar novamente', 's.closed': 'Desconectado do receptor. Escaneie o código QR de novo para continuar.',
-  's.pick.title': 'Escolha os arquivos', 's.pick.btn': 'Escolher arquivos', 's.pick.drop': 'ou arraste e solte aqui',
+  's.pick.title': 'Escolha os arquivos', 's.pick.btn': 'Escolher arquivos', 's.pick.drop': 'ou arraste e solte aqui', 's.remove': 'Remover',
   's.send': 'Enviar', 's.sendn': 'Enviar {n} arquivo(s) · {size}',
   's.queuen': 'Adicionar {n} arquivo(s) à fila · {size}', 's.upnext': 'A seguir', 's.queued': '{n} arquivos', 'diag.sending': 'Envio',
   's.waiting': 'Aguardando o receptor aceitar…', 's.accepted': 'Aceito. Enviando…', 's.rejected': 'O receptor recusou estes arquivos.',

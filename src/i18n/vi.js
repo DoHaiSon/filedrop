@@ -63,7 +63,7 @@ export default {
   's.closed': 'Đã ngắt kết nối với máy nhận. Quét lại mã QR để gửi tiếp.',
   's.pick.title': 'Chọn file để gửi',
   's.pick.btn': 'Chọn file',
-  's.pick.drop': 'hoặc kéo thả file vào đây',
+  's.pick.drop': 'hoặc kéo thả file vào đây', 's.remove': 'Bỏ file này',
   's.send': 'Gửi',
   's.sendn': 'Gửi {n} file · {size}',
   's.queuen': 'Thêm {n} tệp vào hàng chờ · {size}', 's.upnext': 'Gửi tiếp theo', 's.queued': '{n} tệp', 'diag.sending': 'Đang gửi',

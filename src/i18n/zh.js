@@ -30,7 +30,7 @@ export default {
   's.connecting': '正在连接接收端…', 's.connected': '已连接到 {name}', 's.receiver': '接收端',
   's.code': '验证码', 's.codehint': '接收端会显示相同的验证码。如果不一致，请不要发送。',
   's.retry': '重试', 's.closed': '已与接收端断开。请重新扫描二维码继续。',
-  's.pick.title': '选择要发送的文件', 's.pick.btn': '选择文件', 's.pick.drop': '或拖放到这里',
+  's.pick.title': '选择要发送的文件', 's.pick.btn': '选择文件', 's.pick.drop': '或拖放到这里', 's.remove': '移除',
   's.send': '发送', 's.sendn': '发送 {n} 个文件 · {size}',
   's.queuen': '将 {n} 个文件加入队列 · {size}', 's.upnext': '接下来', 's.queued': '{n} 个文件', 'diag.sending': '发送',
   's.waiting': '正在等待接收端接受…', 's.accepted': '已接受，正在发送…', 's.rejected': '接收端拒绝了这些文件。',

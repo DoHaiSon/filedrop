@@ -102,15 +102,23 @@ function buildPicker(work, session) {
       h('span', { class: 'name', text: files.length === 1 ? files[0].name : t('s.queued', { n: files.length }) }),
       h('span', { class: 'size', text: formatBytes(sizeOf(files)) }))));
   };
+  const keyOf = (f) => `${f.name}|${f.size}|${f.lastModified}`;
   const setFiles = (files) => {
     chosen = [...files];
-    list.replaceChildren(...chosen.map((f) => h('li', {}, icon('file', 16), h('span', { class: 'name', text: f.name }), h('span', { class: 'size', text: formatBytes(f.size) }))));
+    list.replaceChildren(...chosen.map((f, i) => h('li', {}, icon('file', 16), h('span', { class: 'name', text: f.name }), h('span', { class: 'size', text: formatBytes(f.size) }),
+      h('button', { type: 'button', class: 'iconbtn remove', tattr: { 'aria-label': 's.remove', title: 's.remove' },
+        onclick: () => setFiles(chosen.filter((_, j) => j !== i)) }, icon('x', 14)))));
     renderButton();
   };
-  fileInput.addEventListener('change', () => setFiles(fileInput.files));
+  // Each pick adds to the list, so on a phone you can open the picker again for more photos or files.
+  const addFiles = (files) => {
+    const seen = new Set(chosen.map(keyOf));
+    setFiles([...chosen, ...[...files].filter((f) => !seen.has(keyOf(f)) && seen.add(keyOf(f)))]);
+  };
+  fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); setFiles(e.dataTransfer.files); });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
 
   session.on('waiting', () => bind(status, 's.waiting'));
   session.on('accepted', () => { bind(status, 's.accepted'); prog.hidden = false; bar.set(0); setText(amount, ''); });

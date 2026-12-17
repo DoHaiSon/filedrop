@@ -167,6 +167,33 @@ describe('sender page', () => {
     expect(got.reduce((a, b) => a + b, 0)).toBe(3000);
   });
 
+  it('each pick adds to the list, duplicates are skipped and a file can be removed', async () => {
+    const rid = await createIdentity();
+    hooks.connect = async () => {
+      const [mine, theirs] = channelPair();
+      new ReceiverSession(theirs, { identity: rid, name: 'PC' }).start();
+      return { channel: mine };
+    };
+    const root = document.getElementById('app');
+    runSender(root, { sessionId: 'AAAAAAAAAAAAAAAAAAAAAA', keyHash: await keyHash(rid.pub) });
+    await until(() => root.querySelector('.codebox:not([hidden]) .code'));
+    const input = root.querySelector('input[type=file]');
+    expect(input.hasAttribute('multiple')).toBe(true);
+    const a = new NodeFile([new Uint8Array(10)], 'a.jpg');
+    const b = new NodeFile([new Uint8Array(20)], 'b.jpg');
+    const pick = (files) => {
+      Object.defineProperty(input, 'files', { value: files, configurable: true });
+      input.dispatchEvent(new Event('change'));
+    };
+    pick([a]);
+    pick([b, a]);
+    const names = () => [...root.querySelectorAll('.files li .name')].map((n) => n.textContent);
+    expect(names()).toEqual(['a.jpg', 'b.jpg']);
+    expect(root.querySelector('button.wide').textContent).toContain('Send 2 file');
+    root.querySelector('.files li .remove').click();
+    expect(names()).toEqual(['b.jpg']);
+  });
+
   it('files picked while a batch is on its way wait in the queue and go next', async () => {
     const rid = await createIdentity();
     const offers = [];

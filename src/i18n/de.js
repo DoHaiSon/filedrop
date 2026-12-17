@@ -30,7 +30,7 @@ export default {
   's.connecting': 'Verbinde mit dem Empfänger…', 's.connected': 'Verbunden mit {name}', 's.receiver': 'dem Empfänger',
   's.code': 'Prüfcode', 's.codehint': 'Der Empfänger zeigt denselben Code. Wenn er abweicht, sende nichts.',
   's.retry': 'Erneut versuchen', 's.closed': 'Verbindung zum Empfänger getrennt. Scanne den QR-Code erneut, um fortzufahren.',
-  's.pick.title': 'Dateien auswählen', 's.pick.btn': 'Dateien wählen', 's.pick.drop': 'oder hierher ziehen und ablegen',
+  's.pick.title': 'Dateien auswählen', 's.pick.btn': 'Dateien wählen', 's.pick.drop': 'oder hierher ziehen und ablegen', 's.remove': 'Entfernen',
   's.send': 'Senden', 's.sendn': '{n} Datei(en) senden · {size}',
   's.queuen': '{n} Datei(en) in die Warteschlange · {size}', 's.upnext': 'Als Nächstes', 's.queued': '{n} Dateien', 'diag.sending': 'Senden',
   's.waiting': 'Warte auf Zustimmung des Empfängers…', 's.accepted': 'Angenommen. Wird gesendet…', 's.rejected': 'Der Empfänger hat diese Dateien abgelehnt.',

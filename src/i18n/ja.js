@@ -30,7 +30,7 @@ export default {
   's.connecting': '受信側に接続中…', 's.connected': '{name} に接続しました', 's.receiver': '受信側',
   's.code': '確認コード', 's.codehint': '受信側にも同じコードが表示されます。違う場合は送信しないでください。',
   's.retry': '再試行', 's.closed': '受信側との接続が切れました。続けるには QR コードをもう一度読み取ってください。',
-  's.pick.title': '送るファイルを選択', 's.pick.btn': 'ファイルを選択', 's.pick.drop': 'またはここにドラッグ＆ドロップ',
+  's.pick.title': '送るファイルを選択', 's.pick.btn': 'ファイルを選択', 's.pick.drop': 'またはここにドラッグ＆ドロップ', 's.remove': '削除',
   's.send': '送信', 's.sendn': '{n} 件のファイルを送信 · {size}',
   's.queuen': '{n} 件を送信待ちに追加 · {size}', 's.upnext': '次に送信', 's.queued': '{n} 件のファイル', 'diag.sending': '送信',
   's.waiting': '受信側の承認を待っています…', 's.accepted': '承認されました。送信中…', 's.rejected': '受信側がこれらのファイルを拒否しました。',

@@ -30,7 +30,7 @@ export default {
   's.connecting': 'Connexion au récepteur…', 's.connected': 'Connecté à {name}', 's.receiver': 'le récepteur',
   's.code': 'Code de vérification', 's.codehint': "Le récepteur affiche le même code. S'il est différent, n'envoyez rien.",
   's.retry': 'Réessayer', 's.closed': 'Déconnecté du récepteur. Scannez à nouveau le code QR pour continuer.',
-  's.pick.title': 'Choisissez les fichiers à envoyer', 's.pick.btn': 'Choisir des fichiers', 's.pick.drop': 'ou glissez-déposez-les ici',
+  's.pick.title': 'Choisissez les fichiers à envoyer', 's.pick.btn': 'Choisir des fichiers', 's.pick.drop': 'ou glissez-déposez-les ici', 's.remove': 'Retirer',
   's.send': 'Envoyer', 's.sendn': 'Envoyer {n} fichier(s) · {size}',
   's.queuen': 'Ajouter {n} fichier(s) à la file · {size}', 's.upnext': 'Ensuite', 's.queued': '{n} fichiers', 'diag.sending': 'Envoi',
   's.waiting': "En attente de l'accord du récepteur…", 's.accepted': 'Accepté. Envoi en cours…', 's.rejected': 'Le récepteur a refusé ces fichiers.',

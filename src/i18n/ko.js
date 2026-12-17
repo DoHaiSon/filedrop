@@ -30,7 +30,7 @@ export default {
   's.connecting': '받는 기기에 연결하는 중…', 's.connected': '{name}에 연결됨', 's.receiver': '받는 기기',
   's.code': '확인 코드', 's.codehint': '받는 기기에도 같은 코드가 표시됩니다. 다르면 아무것도 보내지 마세요.',
   's.retry': '다시 시도', 's.closed': '받는 기기와 연결이 끊겼습니다. 계속하려면 QR 코드를 다시 스캔하세요.',
-  's.pick.title': '보낼 파일 선택', 's.pick.btn': '파일 선택', 's.pick.drop': '또는 여기로 끌어다 놓기',
+  's.pick.title': '보낼 파일 선택', 's.pick.btn': '파일 선택', 's.pick.drop': '또는 여기로 끌어다 놓기', 's.remove': '제거',
   's.send': '보내기', 's.sendn': '파일 {n}개 보내기 · {size}',
   's.queuen': '{n}개 파일을 대기열에 추가 · {size}', 's.upnext': '다음 차례', 's.queued': '파일 {n}개', 'diag.sending': '전송',
   's.waiting': '받는 기기가 수락하기를 기다리는 중…', 's.accepted': '수락됨. 보내는 중…', 's.rejected': '받는 기기가 이 파일들을 거절했습니다.',
