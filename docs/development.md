@@ -35,7 +35,7 @@ src/ui/             site shell, receiver and sender screens, styles, icons
 src/page.js         entry for how.html and about.html
 cloudflare/         optional Worker that hands out Cloudflare TURN credentials
 docs/               logo and screenshots for this README
-tools/og/           build-time SEO: share images, OG and Twitter tags, sitemap, robots.txt
+tools/og/           build-time SEO: share image, OG and Twitter tags, sitemap, robots.txt, llms.txt
 src/preview/        simulated other device for the preview build
 test/               unit, UI (jsdom) and end-to-end WebRTC tests
 ```
@@ -55,7 +55,7 @@ A sender keeps a random id in `localStorage` and sends the receiver a tag made f
 
 ### Sharing and search
 
-`tools/og/plugin.js` runs during `npm run build`. It adds a canonical link, description, Open Graph and Twitter card tags to each page, structured data to the home page, writes `sitemap.xml` and `robots.txt`, and draws the 1200 x 630 share images in `og/` from an SVG template (all text inside the centre square, so a square crop on WhatsApp or iMessage keeps it, and a content hash on the image address so apps fetch new versions) with [resvg](https://github.com/yisibl/resvg-js). Set `VITE_SITE_URL` when the site lives somewhere other than `https://dohaison.github.io/filedrop/`. The Inter font in `tools/og/fonts/` is under the SIL Open Font License.
+`tools/og/plugin.js` runs during `npm run build`. It adds a canonical link, description, Open Graph and Twitter card tags to each page, structured data to the home page, writes `sitemap.xml`, `robots.txt` and `llms.txt`, emits the 1200 x 630 Bento Grid share image `tools/og/filedrop.png` as `og/filedrop.png` (with a content hash on the image address so apps fetch new versions), and draws the tall Pinterest pin images with [resvg](https://github.com/yisibl/resvg-js). Set `VITE_SITE_URL` when the site lives somewhere other than `https://dohaison.github.io/filedrop/`. The Inter font in `tools/og/fonts/` is under the SIL Open Font License.
 
 ### Security
 

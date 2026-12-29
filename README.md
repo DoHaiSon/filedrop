@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Receiving three files in File Drop: scan, accept, transfer, download" width="552">
+  <img src="tools/og/filedrop.png" alt="File Drop: scan a QR code, send files straight between browsers" width="760">
 </p>
 
 ## Features
