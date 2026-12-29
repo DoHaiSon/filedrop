@@ -10,7 +10,7 @@
 // and offers only the ones that answered. If none was set or none could be checked,
 // PeerJS's free public relay stays in as the last resort.
 
-export const STUN = { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] };
+export const STUN = { urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] };
 export const PEERJS_TURN = { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' };
 
 export const isRelay = (s) => [].concat(s?.urls || []).some((u) => /^turns?:/i.test(u));

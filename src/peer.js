@@ -12,13 +12,14 @@ const DEFAULT_RELAY = 'wss://0.peerjs.com/';
 // data when the two networks block a direct path, e.g. a university Wi-Fi that keeps
 // devices apart. See src/ice.js for which relays are offered and how they are checked.
 import { STUN, PEERJS_TURN, staticTurn, pickServers } from './ice.js';
+import { enhanceIce } from './ice-tuning.js';
 
 // Servers chosen at start by loadIceServers, and whether one of our own relays answered.
 let fetched = [];
 let relayOk = false;
 // One config object shared by every Peer. PeerJS reads it when each connection is made,
 // so the page can draw and wait for the relay check at the same time.
-const sharedConfig = { iceServers: [] };
+const sharedConfig = { iceServers: [], bundlePolicy: 'max-bundle', iceCandidatePoolSize: 2 };
 // Settles when the relay check is done (or straight away when none is running).
 let iceReady = Promise.resolve();
 
@@ -166,9 +167,11 @@ export function startReceiver(sessionId, { onChannel, onStatus, PeerClass = Peer
     const lane = conn.metadata?.lane;
     if (typeof lane === 'string') {
       // An extra connection for a sender that is already here (see attachLane).
+      enhanceIce(conn.peerConnection);
       whenOpen(conn).then((c) => attachLane(lane, wrapConnection(c))).catch(() => conn.close());
       return;
     }
+    enhanceIce(conn.peerConnection);
     track(conn.peerConnection, 'receiver');
     whenOpen(conn).then((c) => onChannel(wrapConnection(c), c.peer)).catch(() => conn.close());
   });
@@ -181,6 +184,29 @@ export async function connectSender(sessionId, opts = {}) {
   // (it gives up after a few seconds) so the first try already has working relays.
   await Promise.race([iceReady, new Promise((r) => setTimeout(r, 5000))]);
   return connectNow(sessionId, opts);
+}
+
+// Wait for ICE gathering to finish (plus a short grace period) or a max cap before
+// disconnecting signaling, so late trickled srflx/host candidates still arrive.
+function disconnectAfterGathering(peer, pc) {
+  let done = false;
+  let grace = null;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(cap);
+    clearTimeout(grace);
+    pc?.removeEventListener?.('icegatheringstatechange', onState);
+    if (!peer.destroyed) peer.disconnect();
+  };
+  const onState = () => {
+    if (pc?.iceGatheringState === 'complete' && grace === null) {
+      grace = setTimeout(finish, 1000);
+    }
+  };
+  const cap = setTimeout(finish, 8000);
+  if (!pc || pc.iceGatheringState === 'complete') grace = setTimeout(finish, 1000);
+  else pc.addEventListener?.('icegatheringstatechange', onState);
 }
 
 function connectNow(sessionId, { PeerClass = Peer, options = relayOptions(), timeoutMs = 30000 } = {}) {
@@ -197,13 +223,14 @@ function connectNow(sessionId, { PeerClass = Peer, options = relayOptions(), tim
     });
     peer.on('open', () => {
       const conn = peer.connect(receiverRelayId(sessionId), { reliable: true, serialization: 'raw' });
+      enhanceIce(conn.peerConnection);
       track(conn.peerConnection, 'sender');
       whenOpen(conn, timeoutMs).then((c) => {
         if (settled) return;
         settled = true;
         clearTimeout(t);
-        // Signaling is no longer needed once the data channel is open.
-        setTimeout(() => peer.disconnect(), 1000);
+        // Keep signaling briefly until ICE gathering completes so trickled candidates arrive.
+        disconnectAfterGathering(peer, c.peerConnection);
         const ch = wrapConnection(c);
         const close = ch.close;
         ch.close = () => { close(); peer.destroy(); };
@@ -220,6 +247,7 @@ function connectNow(sessionId, { PeerClass = Peer, options = relayOptions(), tim
           }
           return online.then(() => {
             const lc = peer.connect(receiverRelayId(sessionId), { reliable: true, serialization: 'raw', metadata: { lane: token } });
+            enhanceIce(lc.peerConnection);
             return whenOpen(lc, 20000).then(wrapConnection);
           }).finally(() => {
             clearTimeout(idle);
