@@ -15,7 +15,7 @@ export function isRelayCandidate(cand) {
   return RELAY_RE.test(line);
 }
 
-export function enhanceIce(pc, { relayDelayMs = 1800 } = {}) {
+export function enhanceIce(pc, { relayDelayMs = 2000 } = {}) {
   if (!pc || pc.__fdIceEnhanced) return pc;
   try { pc.__fdIceEnhanced = true; } catch { /* ignore non-extensible objects */ }
 
@@ -23,7 +23,7 @@ export function enhanceIce(pc, { relayDelayMs = 1800 } = {}) {
   const heldLocalRelay = [];
   const heldRemoteRelay = [];
   let directFound = false;
-  let relayReleased = false;
+  let relayReleased = relayDelayMs <= 0;
   let relayTimer = null;
 
   const isConnected = () => pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed';
@@ -140,6 +140,19 @@ export function enhanceIce(pc, { relayDelayMs = 1800 } = {}) {
 
   if (origAdd) {
     pc.addIceCandidate = (cand) => routeRemote(cand);
+  }
+
+  if (typeof pc.setRemoteDescription === 'function') {
+    const origSetRemote = pc.setRemoteDescription.bind(pc);
+    pc.setRemoteDescription = async (...args) => {
+      const res = await origSetRemote(...args);
+      flushPendingRemote();
+      if (relayReleased && pc.remoteDescription && heldRemoteRelay.length) {
+        const batch = heldRemoteRelay.splice(0);
+        for (const c of batch) safeAdd(c);
+      }
+      return res;
+    };
   }
 
   pc.addEventListener?.('signalingstatechange', () => {
