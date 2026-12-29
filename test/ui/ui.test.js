@@ -378,3 +378,66 @@ describe('theme toggle', () => {
     expect(btn.getAttribute('aria-label')).toMatch(/Switch to|切换|ライト|ダーク|모드|Chuyển/);
   });
 });
+
+describe('folders and download-all zip', () => {
+  it('shows Download all (.zip) on receiver after 2 files arrive and downloads the zip', async () => {
+    const root = document.getElementById('app');
+    await runReceiver(root);
+    const target = parseReceiverLink(root.querySelector('input.link').value);
+    const [phone, page] = channelPair();
+    hooks.onChannel(page);
+    const s = new SenderSession(phone, { identity: await createIdentity(), expectedKeyHash: target.keyHash, name: 'Pixel' });
+    await s.start();
+    await until(() => root.querySelector('.sender h3')?.textContent === 'Pixel');
+
+    const sending = s.sendBatch([
+      new NodeFile([new Uint8Array([1, 2, 3])], 'a.bin'),
+      new NodeFile([new Uint8Array([4, 5, 6])], 'b.bin'),
+    ]);
+    await until(() => document.querySelector('dialog.confirm'));
+    [...document.querySelectorAll('dialog.confirm button')].find((b) => b.textContent === 'Receive').click();
+    await sending;
+    await until(() => root.querySelectorAll('.sender .files li.ok').length === 2);
+
+    const dlAll = root.querySelector('.sender .dl-all');
+    expect(dlAll).not.toBeNull();
+    expect(dlAll.hidden).toBe(false);
+    expect(dlAll.textContent).toContain('Download all (.zip)');
+
+    const downloads = [];
+    const origClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
+    try {
+      dlAll.click();
+      await until(() => downloads.includes('filedrop-files.zip'));
+      expect(downloads).toContain('filedrop-files.zip');
+    } finally {
+      HTMLAnchorElement.prototype.click = origClick;
+    }
+  });
+
+  it('auto-zips a picked folder on the sender into <folder>.zip', async () => {
+    const rxId = await createIdentity();
+    const rxHash = await keyHash(rxId.pub);
+    const [sCh, rCh] = channelPair();
+    hooks.connect = async () => ({ channel: sCh });
+    const rx = new ReceiverSession(rCh, { identity: rxId, name: 'Laptop' });
+    rx.start().catch(() => {});
+
+    const root = document.getElementById('app');
+    runSender(root, { sessionId: 'abcd1234', keyHash: rxHash });
+    await until(() => root.querySelector('#pick-dir'));
+
+    const f1 = new NodeFile([new TextEncoder().encode('hello')], 'one.txt');
+    const f2 = new NodeFile([new TextEncoder().encode('world')], 'two.txt');
+    Object.defineProperty(f1, 'webkitRelativePath', { value: 'photos/one.txt' });
+    Object.defineProperty(f2, 'webkitRelativePath', { value: 'photos/sub/two.txt' });
+
+    const dirInput = root.querySelector('#pick-dir');
+    Object.defineProperty(dirInput, 'files', { value: [f1, f2], configurable: true });
+    dirInput.dispatchEvent(new Event('change'));
+
+    await until(() => root.querySelector('.files li .name')?.textContent === 'photos.zip');
+    expect(root.querySelector('.files li .name').textContent).toBe('photos.zip');
+  });
+});

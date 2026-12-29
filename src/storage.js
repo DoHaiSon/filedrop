@@ -104,7 +104,8 @@ async function diskSink(meta) {
       await w.close();
       const file = await fh.getFile();
       const blob = meta.type ? file.slice(0, file.size, meta.type) : file;
-      return { kind: 'memory', name: meta.name, url: keepUrl(blob), blob, size: file.size };
+      const url = keepUrl(blob);
+      return { kind: 'memory', name: meta.name, url, blob, size: file.size, dispose: () => { forget(url); return remove(); } };
     },
     abort: () => { w.abort().catch(() => {}).finally(remove); },
   };
@@ -117,7 +118,8 @@ function memorySink(meta) {
     close: async () => {
       const blob = new Blob(parts, { type: meta.type || 'application/octet-stream' });
       parts = null;
-      return { kind: 'memory', name: meta.name, url: keepUrl(blob), blob, size: blob.size };
+      const url = keepUrl(blob);
+      return { kind: 'memory', name: meta.name, url, blob, size: blob.size, dispose: () => { forget(url); } };
     },
     abort: () => { parts = null; },
   };

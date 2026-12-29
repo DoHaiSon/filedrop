@@ -143,4 +143,8 @@ export default {
   'about.author.d': "File Drop은 Do Hai Son의 개인 프로젝트입니다. 질문이나 의견이 있거나 함께 일하고 싶으신가요?",
   'sec.nolog.t': "데이터도 로그도 없음",
   'sec.nolog.d': "File Drop 자체는 어떤 단계에서도 파일, 파일 이름, 로그를 저장하지 않습니다. 모든 것은 두 기기에만 남습니다. 이용하는 서비스(페이지를 호스팅하는 GitHub Pages, 기기를 연결해 주는 PeerJS 서버, 필요할 때의 중계 서버)는 주소와 시간 같은 자체 연결 기록을 남길 수 있지만 파일은 절대 볼 수 없습니다.",
+  "s.pick.folder": "폴더 선택",
+  "s.zipping": "{name} 압축 중…",
+  "card.downloadAll": "모두 다운로드 (.zip)",
+  "card.zipping": "ZIP 생성 중…",
 };

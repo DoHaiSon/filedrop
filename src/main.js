@@ -9,9 +9,11 @@ import { runReceiver } from './ui/receiver.js';
 import { runSender } from './ui/sender.js';
 import { h } from './ui/dom.js';
 import { sharedDeviceId } from './device.js';
+import { cleanLeftovers } from './storage.js';
 
 // Save this browser's device id as soon as the page opens, before any tab connects.
 sharedDeviceId();
+cleanLeftovers();
 
 const root = document.getElementById('app');
 
