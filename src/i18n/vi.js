@@ -206,4 +206,8 @@ export default {
   'about.author.d': "File Drop là dự án độc lập của Do Hai Son. Có câu hỏi, góp ý hay muốn hợp tác?",
   'sec.nolog.t': "Không lưu dữ liệu, không ghi log",
   'sec.nolog.d': "Bản thân File Drop không lưu tệp, tên tệp hay bất kỳ log nào, ở mọi bước. Mọi thứ chỉ nằm trên hai thiết bị của bạn. Các dịch vụ nó dựa vào (GitHub Pages chứa trang, máy chủ PeerJS giới thiệu hai thiết bị, máy chủ chuyển tiếp khi cần) có thể giữ ghi chép kết nối của riêng họ, như địa chỉ và thời gian, nhưng không bao giờ thấy tệp của bạn.",
+  "s.pick.folder": "Chọn thư mục",
+  "s.zipping": "Đang nén {name}…",
+  "card.downloadAll": "Tải tất cả (.zip)",
+  "card.zipping": "Đang tạo ZIP…",
 };

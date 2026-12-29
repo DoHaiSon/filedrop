@@ -143,4 +143,8 @@ export default {
   'about.author.d': "File Drop ist ein unabhängiges Projekt von Do Hai Son. Fragen, Feedback oder Lust auf Zusammenarbeit?",
   'sec.nolog.t': "Keine Daten und keine Logs",
   'sec.nolog.d': "File Drop selbst speichert keine Dateien, keine Dateinamen und keine Logs, bei keinem Schritt. Alles bleibt auf deinen beiden Geräten. Die Dienste, auf die es sich stützt (GitHub Pages für die Seite, ein PeerJS-Server, der die Geräte bekannt macht, ein Relay bei Bedarf), können eigene Verbindungsdaten wie Adressen und Zeiten speichern, sehen aber nie deine Dateien.",
+  "s.pick.folder": "Ordner wählen",
+  "s.zipping": "Packe {name}…",
+  "card.downloadAll": "Alle herunterladen (.zip)",
+  "card.zipping": "ZIP wird erstellt…",
 };

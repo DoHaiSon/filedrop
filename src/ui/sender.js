@@ -9,6 +9,7 @@ import { h, progressBar } from './dom.js';
 import { icon } from './icons.js';
 import { setRole } from './site.js';
 import { diagPanel } from './diag.js';
+import { createZip, readDroppedEntries } from '../zip.js';
 
 export function runSender(root, target) {
   setRole('sender');
@@ -73,11 +74,16 @@ function buildPicker(work, session) {
   // Batches waiting their turn: more files can be picked while a batch is on its way.
   const queue = [];
   let running = false;
+  let zipping = false;
   const fileInput = h('input', { type: 'file', multiple: true, id: 'pick', class: 'visually-hidden' });
+  const dirInput = h('input', { type: 'file', id: 'pick-dir', class: 'visually-hidden', webkitdirectory: '', directory: '', multiple: true });
   const drop = h('label', { class: 'drop', for: 'pick' },
     h('span', { class: 'drop-icon' }, icon('upload', 28)),
     h('span', { class: 'drop-main', t: 's.pick.btn' }),
     h('span', { class: 'muted small', t: 's.pick.drop' }));
+  const folderBtn = h('label', { class: 'btn folder-btn', for: 'pick-dir' },
+    icon('folder', 18),
+    h('span', { t: 's.pick.folder' }));
   const list = h('ul', { class: 'files' });
   const sendLabel = h('span', { t: 's.send' });
   const send = h('button', { class: 'btn primary wide', type: 'button', disabled: true }, icon('send', 18), sendLabel);
@@ -91,7 +97,7 @@ function buildPicker(work, session) {
   const sizeOf = (files) => files.reduce((n, f) => n + f.size, 0);
 
   const renderButton = () => {
-    send.disabled = !chosen.length;
+    send.disabled = !chosen.length || zipping;
     const params = { n: chosen.length, size: () => formatBytes(sizeOf(chosen)) };
     if (!chosen.length) bind(sendLabel, 's.send');
     else bind(sendLabel, running ? 's.queuen' : 's.sendn', params);
@@ -107,7 +113,7 @@ function buildPicker(work, session) {
     chosen = [...files];
     list.replaceChildren(...chosen.map((f, i) => h('li', {}, icon('file', 16), h('span', { class: 'name', text: f.name }), h('span', { class: 'size', text: formatBytes(f.size) }),
       h('button', { type: 'button', class: 'iconbtn remove', tattr: { 'aria-label': 's.remove', title: 's.remove' },
-        onclick: () => setFiles(chosen.filter((_, j) => j !== i)) }, icon('x', 14)))));
+        onclick: () => { f.dispose?.(); setFiles(chosen.filter((_, j) => j !== i)); } }, icon('x', 14)))));
     renderButton();
   };
   // Each pick adds to the list, so on a phone you can open the picker again for more photos or files.
@@ -115,10 +121,49 @@ function buildPicker(work, session) {
     const seen = new Set(chosen.map(keyOf));
     setFiles([...chosen, ...[...files].filter((f) => !seen.has(keyOf(f)) && seen.add(keyOf(f)))]);
   };
+  const zipAndAddFolder = async (folderName, entries) => {
+    if (!entries.length) return;
+    zipping = true;
+    renderButton();
+    if (!running) bind(status, 's.zipping', { name: folderName });
+    try {
+      const zip = await createZip(entries, { name: `${folderName}.zip` });
+      addFiles([zip.file]);
+      if (!running) setText(status, '');
+    } catch (e) {
+      bind(status, 's.failed', { msg: () => errorText(e) });
+    } finally {
+      zipping = false;
+      renderButton();
+    }
+  };
   fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+  dirInput.addEventListener('change', async () => {
+    const picked = [...(dirInput.files || [])];
+    dirInput.value = '';
+    if (!picked.length) return;
+    const groups = new Map();
+    for (const f of picked) {
+      const rel = String(f.webkitRelativePath || f.name || 'file').replace(/\\/g, '/');
+      const top = rel.includes('/') ? rel.split('/')[0] : 'folder';
+      if (!groups.has(top)) groups.set(top, []);
+      groups.get(top).push({ path: rel, blob: f });
+    }
+    for (const [folderName, entries] of groups) {
+      await zipAndAddFolder(folderName, entries);
+    }
+  });
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
+  drop.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    const { files, folders } = await readDroppedEntries(e.dataTransfer);
+    if (files.length) addFiles(files);
+    for (const folder of folders) {
+      await zipAndAddFolder(folder.name, folder.entries);
+    }
+  });
 
   session.on('waiting', () => bind(status, 's.waiting'));
   session.on('accepted', () => { bind(status, 's.accepted'); prog.hidden = false; bar.set(0); setText(amount, ''); });
@@ -131,7 +176,11 @@ function buildPicker(work, session) {
   session.on('fileDone', ({ file }) => {
     history.prepend(h('li', { class: 'ok' }, icon('check', 16), h('span', { class: 'name', text: file.name }), h('span', { class: 'size', t: 's.sent' })));
   });
-  session.on('closed', () => { queue.length = 0; renderQueue(); });
+  session.on('closed', () => {
+    for (const batch of queue) for (const f of batch) f.dispose?.();
+    queue.length = 0;
+    renderQueue();
+  });
 
   const pump = async () => {
     if (running) return;
@@ -147,6 +196,7 @@ function buildPicker(work, session) {
       } catch (e) {
         bind(status, 's.failed', { msg: () => errorText(e) });
       } finally {
+        for (const f of files) f.dispose?.();
         prog.hidden = true;
       }
     }
@@ -156,7 +206,7 @@ function buildPicker(work, session) {
   };
 
   send.addEventListener('click', () => {
-    if (!chosen.length) return;
+    if (!chosen.length || zipping) return;
     queue.push(chosen);
     setFiles([]);
     fileInput.value = '';
@@ -164,5 +214,5 @@ function buildPicker(work, session) {
     pump();
   });
 
-  work.replaceChildren(h('h2', { class: 'card-title' }, icon('upload', 20), h('span', { t: 's.pick.title' })), fileInput, drop, list, send, status, prog, upnext, history);
+  work.replaceChildren(h('h2', { class: 'card-title' }, icon('upload', 20), h('span', { t: 's.pick.title' })), fileInput, dirInput, drop, folderBtn, list, send, status, prog, upnext, history);
 }

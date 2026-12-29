@@ -143,4 +143,8 @@ export default {
   'about.author.d': "File Drop 是 Do Hai Son 的独立项目。有问题、建议或想合作？",
   'sec.nolog.t': "不存数据，不记日志",
   'sec.nolog.d': "File Drop 本身在任何环节都不保存文件、文件名或日志。一切只留在你的两台设备上。它依赖的服务（托管页面的 GitHub Pages、介绍两台设备的 PeerJS 服务器、需要时的中继）可能会保留自己的连接记录，例如地址和时间，但它们永远看不到你的文件。",
+  "s.pick.folder": "选择文件夹",
+  "s.zipping": "正在打包 {name}…",
+  "card.downloadAll": "全部下载 (.zip)",
+  "card.zipping": "正在创建 ZIP…",
 };

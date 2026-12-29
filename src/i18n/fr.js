@@ -143,4 +143,8 @@ export default {
   'about.author.d': "File Drop est un projet indépendant de Do Hai Son. Des questions, un avis ou envie de collaborer ?",
   'sec.nolog.t': "Aucune donnée, aucun journal",
   'sec.nolog.d': "File Drop ne stocke ni fichiers, ni noms de fichiers, ni journaux, à aucune étape. Tout reste sur vos deux appareils. Les services sur lesquels il s’appuie (GitHub Pages pour la page, un serveur PeerJS qui présente les appareils, un relais si besoin) peuvent garder leurs propres traces de connexion, comme les adresses et les heures, mais ne voient jamais vos fichiers.",
+  "s.pick.folder": "Choisir un dossier",
+  "s.zipping": "Compression de {name}…",
+  "card.downloadAll": "Tout télécharger (.zip)",
+  "card.zipping": "Création du ZIP…",
 };

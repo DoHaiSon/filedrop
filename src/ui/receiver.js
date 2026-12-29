@@ -11,6 +11,7 @@ import { bind, errorText, setText } from '../i18n/index.js';
 import { h, progressBar, copyText } from './dom.js';
 import { icon } from './icons.js';
 import { setRole } from './site.js';
+import { createZip } from '../zip.js';
 
 const MAX_LISTED = 50;
 
@@ -163,10 +164,35 @@ function senderCard() {
   const amount = h('span', { class: 'amount' });
   const prog = h('div', { class: 'prog', hidden: true }, bar, amount);
   const files = h('ul', { class: 'files' });
+  const dlAllLabel = h('span', { t: 'card.downloadAll' });
+  const dlAll = h('button', { type: 'button', class: 'btn dl-all', hidden: true }, icon('download', 16), dlAllLabel);
   const notes = h('p', { class: 'muted small', hidden: true });
+  const received = [];
+  let cachedZip = null;
+  dlAll.addEventListener('click', async () => {
+    if (!received.length) return;
+    if (cachedZip && cachedZip.count === received.length) {
+      await saveReceived(cachedZip.result);
+      return;
+    }
+    dlAll.disabled = true;
+    bind(dlAllLabel, 'card.zipping');
+    try {
+      const { result } = await createZip(received.map((r) => ({ path: r.name, blob: r.blob })), { name: 'filedrop-files.zip' });
+      cachedZip?.result?.dispose?.();
+      cachedZip = { count: received.length, result };
+      await saveReceived(result);
+    } catch (e) {
+      notes.hidden = false;
+      bind(notes, 'card.error', { msg: () => errorText(e) });
+    } finally {
+      bind(dlAllLabel, 'card.downloadAll');
+      dlAll.disabled = false;
+    }
+  });
   const el = h('article', { class: 'sender' },
     h('div', { class: 'sender-head' }, h('span', { class: 'avatar' }, icon('devices', 18)), title, code),
-    current, prog, files, notes);
+    current, prog, files, dlAll, notes);
   const route = h('div', { class: 'sender-route' });
   return {
     el,
@@ -192,6 +218,12 @@ function senderCard() {
         const save = h('button', { type: 'button', class: 'dl' }, icon('download', 16), h('span', { t: 'card.downloaded' }));
         save.addEventListener('click', () => saveReceived(result));
         li = h('li', { class: 'ok' }, icon('check', 16), h('span', { class: 'name', text: result.name }), save);
+        received.push({ name: result.name, blob: result.blob });
+        if (cachedZip) {
+          cachedZip.result?.dispose?.();
+          cachedZip = null;
+        }
+        dlAll.hidden = received.length < 2;
         // iPhone and iPad wait for a tap, because Safari there would open the file over this page.
         if (!isIOS()) triggerDownload(result.url, result.name);
       } else if (ok) {

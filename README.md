@@ -31,7 +31,7 @@
 - ♾️ **No account, no upload, no size limit.**
 - 👥 **Many senders at once** to one QR code, and more files can join the queue while one is sending.
 - 🧹 **Leaves nothing behind:** received files are cleared when the tab closes.
-- 🌐 **Many languages**, light and dark mode, phones and computers.
+- 📦 **Folders & Download all:** upload whole folders (auto-zipped in the browser) and download all received files as one ZIP.
 
 ## Use it
 
