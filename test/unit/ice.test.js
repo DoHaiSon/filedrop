@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { staticTurn, pickServers, relayReport, isRelay } from '../../src/ice.js';
+import { staticTurn, pickServers, relayReport, isRelay, hasRelay, stunOnlyServers, STUN } from '../../src/ice.js';
 
 describe('relay providers', () => {
   it('builds a fixed-credential TURN server from the build variables', () => {
@@ -28,6 +28,21 @@ describe('relay providers', () => {
     const r = await pickServers([{ name: 'x', servers: [ex] }], { probe: async () => null });
     expect(r).toEqual({ servers: [ex], relayOk: false });
     expect(relayReport()).toEqual([{ name: 'x', ok: null, ms: null }]);
+  });
+
+  it('strips TURN entries cleanly for phase-1 direct-first negotiation', () => {
+    const mixed = [
+      { urls: ['stun:stun.cloudflare.com:3478', 'turn:turn.cloudflare.com:3478?transport=udp'], username: 'u', credential: 'p' },
+      { urls: 'turns:turn.example.com:443?transport=tcp', username: 'a', credential: 'b' },
+      { urls: 'stun:stun.l.google.com:19302' },
+    ];
+    expect(hasRelay(mixed)).toBe(true);
+    expect(hasRelay([{ urls: 'stun:stun.l.google.com:19302' }])).toBe(false);
+    expect(stunOnlyServers(mixed)).toEqual([
+      { urls: ['stun:stun.cloudflare.com:3478'] },
+      { urls: ['stun:stun.l.google.com:19302'] },
+    ]);
+    expect(stunOnlyServers([{ urls: 'turns:only-turn.example.com:443', username: 'u', credential: 'p' }])).toEqual([STUN]);
   });
 
   it('drops the PeerJS relay once one of ours works', async () => {

@@ -11,8 +11,12 @@ const DEFAULT_RELAY = 'wss://0.peerjs.com/';
 // STUN finds each device's public address; TURN relays the (still end-to-end encrypted)
 // data when the two networks block a direct path, e.g. a university Wi-Fi that keeps
 // devices apart. See src/ice.js for which relays are offered and how they are checked.
-import { STUN, PEERJS_TURN, staticTurn, pickServers } from './ice.js';
+import { STUN, PEERJS_TURN, staticTurn, pickServers, hasRelay, stunOnlyServers } from './ice.js';
 import { enhanceIce } from './ice-tuning.js';
+
+function directOnlyConfig(cfg) {
+  return { ...cfg, iceServers: stunOnlyServers(cfg?.iceServers || []) };
+}
 
 // Servers chosen at start by loadIceServers, and whether one of our own relays answered.
 let fetched = [];
@@ -156,6 +160,22 @@ function whenOpen(conn, ms = 30000) {
 export function startReceiver(sessionId, { onChannel, onStatus, PeerClass = Peer, options = relayOptions() }) {
   const peer = new PeerClass(receiverRelayId(sessionId), options);
   let stopped = false;
+  // Honor phase-1 direct-only offers so the receiver also avoids allocating TURN.
+  if (typeof peer._handleMessage === 'function') {
+    const origHandle = peer._handleMessage.bind(peer);
+    peer._handleMessage = (msg) => {
+      if (msg?.type === 'OFFER' && msg?.payload?.metadata?.directOnly === true && peer.options?.config) {
+        const origCfg = peer.options.config;
+        peer.options.config = directOnlyConfig(origCfg);
+        try {
+          return origHandle(msg);
+        } finally {
+          peer.options.config = origCfg;
+        }
+      }
+      return origHandle(msg);
+    };
+  }
   peer.on('open', () => onStatus?.('online'));
   peer.on('disconnected', () => {
     if (stopped) return;
@@ -166,13 +186,14 @@ export function startReceiver(sessionId, { onChannel, onStatus, PeerClass = Peer
   peer.on('connection', (conn) => {
     const lane = conn.metadata?.lane;
     if (typeof lane === 'string') {
-      // An extra connection for a sender that is already here (see attachLane).
-      enhanceIce(conn.peerConnection);
+      // Extra lanes are only opened when the path is already relayed, so skip delay.
+      enhanceIce(conn.peerConnection, { relayDelayMs: 0 });
       whenOpen(conn).then((c) => attachLane(lane, wrapConnection(c))).catch(() => conn.close());
       return;
     }
-    enhanceIce(conn.peerConnection);
-    track(conn.peerConnection, 'receiver');
+    const isDirect = conn.metadata?.directOnly === true;
+    enhanceIce(conn.peerConnection, { relayDelayMs: isDirect ? 0 : 2000 });
+    track(conn.peerConnection, isDirect ? 'receiver (direct)' : 'receiver');
     whenOpen(conn).then((c) => onChannel(wrapConnection(c), c.peer)).catch(() => conn.close());
   });
   return { peer, stop() { stopped = true; peer.destroy(); } };
@@ -209,7 +230,7 @@ function disconnectAfterGathering(peer, pc) {
   else pc.addEventListener?.('icegatheringstatechange', onState);
 }
 
-function connectNow(sessionId, { PeerClass = Peer, options = relayOptions(), timeoutMs = 30000 } = {}) {
+function connectNow(sessionId, { PeerClass = Peer, options = relayOptions(), timeoutMs = 30000, directTimeoutMs = 4500 } = {}) {
   return new Promise((resolve, reject) => {
     const peer = new PeerClass(senderRelayId(), options);
     let settled = false;
@@ -222,10 +243,31 @@ function connectNow(sessionId, { PeerClass = Peer, options = relayOptions(), tim
       else fail(codedError('relay', String(e?.type || e?.message || e)));
     });
     peer.on('open', () => {
-      const conn = peer.connect(receiverRelayId(sessionId), { reliable: true, serialization: 'raw' });
-      enhanceIce(conn.peerConnection);
-      track(conn.peerConnection, 'sender');
-      whenOpen(conn, timeoutMs).then((c) => {
+      const fullCfg = peer.options?.config || options?.config;
+      const tryDirectFirst = hasRelay(fullCfg?.iceServers || []);
+
+      const openAttempt = ({ directOnly, attemptTimeoutMs }) => {
+        let conn;
+        if (directOnly && peer.options?.config) {
+          const origCfg = peer.options.config;
+          peer.options.config = directOnlyConfig(fullCfg);
+          try {
+            conn = peer.connect(receiverRelayId(sessionId), { reliable: true, serialization: 'raw', metadata: { directOnly: true } });
+          } finally {
+            peer.options.config = origCfg;
+          }
+        } else {
+          conn = peer.connect(receiverRelayId(sessionId), { reliable: true, serialization: 'raw' });
+        }
+        enhanceIce(conn.peerConnection, { relayDelayMs: directOnly ? 0 : 2000 });
+        track(conn.peerConnection, directOnly ? 'sender (direct)' : 'sender');
+        return whenOpen(conn, attemptTimeoutMs).catch((err) => {
+          try { conn.close(); } catch { /* already closed */ }
+          throw err;
+        });
+      };
+
+      const finish = (c) => {
         if (settled) return;
         settled = true;
         clearTimeout(t);
@@ -247,7 +289,7 @@ function connectNow(sessionId, { PeerClass = Peer, options = relayOptions(), tim
           }
           return online.then(() => {
             const lc = peer.connect(receiverRelayId(sessionId), { reliable: true, serialization: 'raw', metadata: { lane: token } });
-            enhanceIce(lc.peerConnection);
+            enhanceIce(lc.peerConnection, { relayDelayMs: 0 });
             return whenOpen(lc, 20000).then(wrapConnection);
           }).finally(() => {
             clearTimeout(idle);
@@ -255,7 +297,21 @@ function connectNow(sessionId, { PeerClass = Peer, options = relayOptions(), tim
           });
         };
         resolve({ channel: ch, peer });
-      }).catch(fail);
+      };
+
+      if (tryDirectFirst) {
+        openAttempt({ directOnly: true, attemptTimeoutMs: Math.min(directTimeoutMs, timeoutMs) })
+          .then(finish)
+          .catch((err) => {
+            if (settled || peer.destroyed) return;
+            // Phase 1 could not connect directly: immediately try full STUN+TURN on the same socket.
+            openAttempt({ directOnly: false, attemptTimeoutMs: Math.max(5000, timeoutMs - directTimeoutMs) })
+              .then(finish)
+              .catch(() => fail(err));
+          });
+      } else {
+        openAttempt({ directOnly: false, attemptTimeoutMs: timeoutMs }).then(finish).catch(fail);
+      }
     });
   });
 }

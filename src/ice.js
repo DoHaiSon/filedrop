@@ -15,6 +15,18 @@ export const PEERJS_TURN = { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0
 
 export const isRelay = (s) => [].concat(s?.urls || []).some((u) => /^turns?:/i.test(u));
 
+export const hasRelay = (servers = []) => servers.some(isRelay);
+
+// Returns STUN-only ICE server entries for phase-1 direct-first negotiation.
+export function stunOnlyServers(servers = []) {
+  const out = [];
+  for (const s of servers) {
+    const urls = [].concat(s?.urls || []).filter((u) => /^stun:/i.test(String(u)));
+    if (urls.length) out.push({ urls });
+  }
+  return out.length ? out : [STUN];
+}
+
 // A TURN server with fixed credentials, from the build's variables. TURN_HOST is
 // "host:port" (a turn: prefix or ?transport is ignored); both UDP and TCP are offered.
 export function staticTurn(env = import.meta.env || {}) {
