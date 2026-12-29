@@ -151,7 +151,7 @@ export function llmsText(base = SITE) {
     '',
     '## Site',
     '',
-    `- [File Drop](${base}): scan a QR code and send files straight between two browsers with end-to-end encryption`,
+    `- [File Drop](${base}): scan a QR code and send files or folders straight between two browsers with end-to-end encryption`,
     `- [How it works](${base}how.html): direct WebRTC connections, end-to-end encryption and answers to common questions`,
     `- [About](${base}about.html): overview of File Drop and its author`,
     `- [TURN relay test](${base}turn-test.html): check whether TURN relays are reachable from the current network`,

@@ -28,13 +28,16 @@ npm run build:preview  # preview build with a simulated connection, in dist-prev
 src/crypto.js       keys, HKDF, AES-GCM frames, verification code
 src/framing.js      frame header, nonces, chunk sizes
 src/transfer.js     protocol: hello, offer/accept, windowed chunks, resend, SHA-256 check
-src/peer.js         PeerJS relay and data channel wrapper
-src/storage.js      temporary storage for received files, cleaned when the tab closes
-src/i18n/           translations (en.js is the reference; every language has the same keys)
+src/peer.js         PeerJS relay, two-phase direct-first WebRTC setup and data channel wrapper
+src/ice.js          STUN/TURN selection, relay probing and STUN-only filtering
+src/ice-tuning.js   early remote ICE candidate queueing and staged relay trickling
+src/storage.js      temporary OPFS/memory storage and cleanup for received files and ZIPs
+src/zip.js          streaming zero-dependency ZIP builder (STORE, UTF-8, CRC-32)
+src/i18n/           translations (en.js is the reference, every language has the same keys)
 src/ui/             site shell, receiver and sender screens, styles, icons
 src/page.js         entry for how.html and about.html
 cloudflare/         optional Worker that hands out Cloudflare TURN credentials
-docs/               logo and screenshots for this README
+docs/               logo and documentation
 tools/og/           build-time SEO: share image, OG and Twitter tags, sitemap, robots.txt, llms.txt
 src/preview/        simulated other device for the preview build
 test/               unit, UI (jsdom) and end-to-end WebRTC tests
@@ -44,10 +47,12 @@ test/               unit, UI (jsdom) and end-to-end WebRTC tests
 
 WebRTC needs a signalling relay so the two browsers can find each other. File Drop uses the free public PeerJS relay (`wss://0.peerjs.com`) by default. It never sees file contents, but it is run by a third party and may be slow or unavailable. To use your own [PeerServer](https://github.com/peers/peerjs-server), set `VITE_RELAY_URL` at build time (for example `wss://relay.example.com/myapp`). The CSP follows that setting.
 
+To maximize direct peer-to-peer connections when a TURN relay is configured, `src/peer.js` runs two-phase direct-first ICE on the same PeerJS WebSocket. Phase 1 negotiates with STUN only on both sender and receiver (`stun.cloudflare.com:3478`, `stun.l.google.com:19302` and `stun1.l.google.com:19302`) so neither side allocates a relay early. If Phase 1 fails or times out (`4.5 s`), Phase 2 retries immediately with full STUN+TURN. `src/ice-tuning.js` also queues remote ICE candidates until `remoteDescription` is set and holds relay candidates briefly during fallback.
+
 ### Storage
 
 - Every browser saves a received file through its normal download, so it lands in Downloads (or wherever the browser asks).
-- While a session is open, files wait for their Download button in the browser's private storage (OPFS) where available, otherwise in memory. Closing the tab clears them, and anything a crashed tab left behind is cleared on the next visit. On Safari, files under 1 GB are best.
+- While a session is open, received files and temporary ZIPs (auto-zipped folder uploads on the sender and "Download all (.zip)" archives on the receiver) stream into the browser's private storage (OPFS) where available, otherwise in memory. Folder ZIPs are disposed right after sending or when removed, cached receiver ZIPs are disposed when new files arrive, closing the tab clears everything remaining, and anything left behind by a crashed tab is removed on the next visit. On Safari, files under 1 GB are best.
 
 ### Same browser, one card
 
