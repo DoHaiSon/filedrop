@@ -4,7 +4,7 @@ WebRTC tries three paths, in this order, and uses the first that works:
 
 1. **Same network**: both devices on the same Wi-Fi or Ethernet, talking directly.
 2. **Direct over the internet**: STUN finds each device's public address and they connect straight to each other.
-3. **Through a relay**: a TURN server passes the data along. It is still end-to-end encrypted; the relay can't read it.
+3. **Through a relay**: a TURN server passes the data along. It is still end-to-end encrypted, so the relay can't read it.
 
 Many university, office, hotel and guest Wi-Fi networks keep devices apart and block the direct paths, so on those networks only a relay works. PeerJS's free public relay is often down, so set up your own. The site supports two kinds, and you can set either or both:
 
@@ -14,6 +14,15 @@ Many university, office, hotel and guest Wi-Fi networks keep devices apart and b
 | Fixed-login TURN, e.g. ExpressTURN | Variable `TURN_HOST`, secrets `TURN_USERNAME` and `TURN_PASSWORD` | Port 3478 on free plans, which some networks block. The login ends up in the page's code. |
 
 Repository settings are under **Settings → Secrets and variables → Actions**. After changing them, run the workflow again (**Actions → Test and deploy to GitHub Pages → Run workflow**).
+
+## Direct-first connection strategy
+
+When a TURN relay is configured, File Drop runs two phases on the same PeerJS WebSocket to avoid jumping to a relay prematurely:
+
+1. **Phase 1 (direct only).** Sender and receiver negotiate with STUN only (`stun.cloudflare.com:3478`, `stun.l.google.com:19302` and `stun1.l.google.com:19302`) and no TURN allocation. That prevents a `(local relay ↔ remote srflx)` shortcut from winning before direct UDP hole punching completes. Early remote candidates are queued until `remoteDescription` is set.
+2. **Phase 2 (relay fallback).** If Phase 1 fails or times out (`4.5 s`), Phase 2 starts immediately on the same signaling socket with full STUN+TURN and a brief staged relay window (`2 s`). Extra parallel relay lanes connect with zero delay.
+
+**Connection details** lists direct-only attempts (`sender (direct)`, `receiver (direct)`) separately from fallback attempts so you can see whether direct traversal succeeded.
 
 Two checks decide which relays are used:
 
